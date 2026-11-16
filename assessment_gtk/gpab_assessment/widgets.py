@@ -573,6 +573,51 @@ class LikelihoodField(CycleField):
     }
 
 
+def mood_pain_text(value) -> str:
+    """Lower-cased xref text for a saved mood_influences value (str, or a
+    legacy bool True = "Mood influences pain")."""
+    if value is True:
+        value = "Mood influences pain"
+    return str(value).lower()
+
+
+class MoodPainRelationField(CycleField):
+    """Subjective → Psychosocial lead toggle (field id "mood_influences"):
+    Off -> Pain influences mood -> Mood influences pain -> Mood/pain
+    bidirectional -> Off. Replaced a Yes/No FlagButton 2026-11-16 (user
+    request); the key is unchanged so the report/xref code keeps finding it.
+
+    Legacy sessions saved a bool: True meant "Mood influences pain" (the old
+    button's label) and maps to that; False (explicit "No") maps to Off —
+    there's no "No" state any more, so the first save after load drops it.
+    """
+
+    CYCLE = [None, "Pain influences mood", "Mood influences pain", "Mood/pain bidirectional"]
+    CSS_CLASS = {
+        None: "cb-unanswered",
+        "Pain influences mood": "cb-no",
+        "Mood influences pain": "cb-no",
+        "Mood/pain bidirectional": "cb-no",
+    }
+    OFF_LABEL = "Mood / pain: Off"
+
+    def __init__(self, field_id: str = "mood_influences") -> None:
+        super().__init__("", field_id)
+        # Fill the shared left column (field_row_pair sizes the Box, not the
+        # button) so it reads like the FlagButton it replaced.
+        self.button.set_hexpand(True)
+
+    def set_value(self, value) -> None:
+        if value is True:
+            value = "Mood influences pain"
+        super().set_value(value)
+
+    def _apply(self) -> None:
+        super()._apply()
+        if self._value is None:
+            self.button.set_label(self.OFF_LABEL)
+
+
 class PainTypeSelector(CycleField):
     """None -> Nociceptive -> Neuropathic -> Nociplastic -> Mixed -> None.
     Mirrors pab_assessment.sections.pain_classification.PainTypeSelector."""
