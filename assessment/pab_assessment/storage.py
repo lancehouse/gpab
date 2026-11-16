@@ -28,6 +28,16 @@ from .objective.ad_forms import load_form as _ad_load_form, report_positions as 
 logger = logging.getLogger(__name__)
 
 
+def _mood_legacy(s: dict) -> dict:
+    """subjective.mood_influences was a Yes/No bool until 2026-11-16; it's now
+    one of "Pain influences mood" / "Mood influences pain" / "Mood/pain
+    bidirectional". A legacy True meant "Mood influences pain" (the old
+    button's label) — render it as that. False/None render as before."""
+    if s.get("mood_influences") is True:
+        return {**s, "mood_influences": "Mood influences pain"}
+    return s
+
+
 def load_assessment(session_file: str) -> dict:
     """
     Load assessment block from session JSON file.
@@ -3729,7 +3739,7 @@ def export_session_report(session_file: str, clean: bool = False, dev: bool = Fa
     txt("hr24_nocte",              s)
 
     sub("Psychosocial")
-    f("mood_influences",           s)
+    f("mood_influences",           _mood_legacy(s))
     txt("mood_text",               s)
     txt("social_situation",        s)
     txt("financial_status",        s)
@@ -4747,7 +4757,7 @@ LABELS: dict[str, str] = {
     "sleep_s3_daily_function":          "Loss of sleep interferes with daily functioning",
     "sleep_s3_apnea":                   "Snores loudly/frequently or observed to stop breathing in sleep",
     "sleep_s3_rls":                     "Unpleasant restless leg feelings in evening/night, relieved by movement",
-    "mood_influences":                  "Mood influences pain",
+    "mood_influences":                  "Mood / pain relationship",
     "mood_text":                        "Mood / emotional context",
     "hr24_am":                          "24hr pattern — Morning",
     "hr24_day":                         "24hr pattern — Daytime",
@@ -5512,7 +5522,7 @@ def export_raw_report(session_data: dict, clean: bool = False) -> str:  # noqa: 
     txt("hr24_nocte",             s)
 
     sub("Psychosocial")
-    f("mood_influences",          s)
+    f("mood_influences",          _mood_legacy(s))
     txt("mood_text",              s)
     txt("social_situation",       s)
     txt("financial_status",       s)

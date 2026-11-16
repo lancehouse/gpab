@@ -24,7 +24,7 @@ from pab_assessment.mapping import build_prefill  # noqa: E402
 
 from ..section_base import SectionBase
 from ..widgets import (
-    CheckButton, FlagButton, AutoTextView, TouchEntry,
+    CheckButton, FlagButton, AutoTextView, TouchEntry, MoodPainRelationField,
     field_left_slot, make_subsection_header as _header,
     field_row_pair as _field_row_pair,
     field_row as _field_row,
@@ -396,7 +396,7 @@ class SubjectiveSection(Gtk.Box, SectionBase):
 
         # -- Psychosocial -------------------------------------------------------
         self.append(_header("Psychosocial", "subj_psychosocial"))
-        self.mood_influences = FlagButton("Mood influences pain", "mood_influences")
+        self.mood_influences = MoodPainRelationField("mood_influences")
         self.mood_text = AutoTextView("mood_text", min_lines=1)
         self.append(_field_row_pair(self.mood_influences, self.mood_text))
         self._jump_targets["psychosocial"] = self.mood_influences

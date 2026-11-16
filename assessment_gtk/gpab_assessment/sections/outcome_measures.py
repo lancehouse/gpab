@@ -39,6 +39,7 @@ from pab_assessment.sleep_screen import (  # noqa: E402
     RLSDI_ITEMS, STOPBANG_ITEMS, rlsdi_result, sleep_screen_step3, stopbang_result,
 )
 from ..section_base import SectionBase
+from ..widgets import mood_pain_text as _mood_pain_text
 from ..widgets import (
     CheckButton, FlagButton, AutoTextView, TouchEntry, CycleField, RadioGroup,
     make_subsection_header as _header,
@@ -712,8 +713,8 @@ class OutcomeMeasuresSection(Gtk.Box, SectionBase):
             lines.append("Med: mental health condition (comorbidity)")
         if (subj.get("psychological_distress") or "").strip():
             lines.append("Subj: psychological distress recorded")
-        if subj.get("mood_influences") is True:
-            lines.append("Subj: mood influences pain")
+        if subj.get("mood_influences"):
+            lines.append(f"Subj: {_mood_pain_text(subj['mood_influences'])}")
         if (subj.get("screening_tool") or "").strip():
             lines.append("Subj: screening tool recorded")
         refs["xref_om_dass"] = lines

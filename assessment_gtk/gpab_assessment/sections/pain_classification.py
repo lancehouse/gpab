@@ -56,6 +56,7 @@ from gi.repository import Gtk  # noqa: E402
 
 from .. import pab_path_bootstrap  # noqa: F401  (sys.path side effect)
 from ..section_base import SectionBase
+from ..widgets import mood_pain_text as _mood_pain_text
 from ..widgets import (
     FlagButton, AutoTextView, TouchEntry, LikelihoodField, PainTypeSelector,
     make_subsection_header as _header,
@@ -580,8 +581,8 @@ class PainClassificationSection(Gtk.Box, SectionBase):
         refs["xref_neuro_neurological"] = lines
 
         lines = []
-        if subj.get("mood_influences") is True:
-            lines.append("Subj: mood influences pain")
+        if subj.get("mood_influences"):
+            lines.append(f"Subj: {_mood_pain_text(subj['mood_influences'])}")
         refs["xref_nocip_psych"] = lines  # retained for mood-influences data only;
         # NOT shown next to nocip_subj_psychosocial, which was removed — no field to
         # anchor this badge to yet.
