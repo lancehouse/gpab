@@ -416,6 +416,13 @@ entry {
     font-size: 0.85rem;
 }
 
+/* Patient-side marker before a bilateral gang/entry — widgets.side_tag(). */
+.side-tag {
+    font-weight: bold;
+    font-size: 1rem;
+    min-width: 16px;
+}
+
 .grid-row {
     margin-bottom: 2px;
 }

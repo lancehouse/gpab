@@ -17,7 +17,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
-from ..widgets import TouchEntry
+from ..widgets import TouchEntry, side_tag
 
 
 class ROMRow(Gtk.Box):
@@ -36,12 +36,16 @@ class ROMRow(Gtk.Box):
         self.append(lbl)
 
         self.entries: dict[str, TouchEntry] = {}
-        self._add_cell(f"{prefix}_ax_l", "°")
+        # "bilateral" here means ONE central movement (Flexion) — a single
+        # untagged cell; otherwise L and R cells, each tagged.
+        self._add_cell(f"{prefix}_ax_l", "°", None if bilateral else "L")
         if not bilateral:
-            self._add_cell(f"{prefix}_ax_r", "°")
+            self._add_cell(f"{prefix}_ax_r", "°", "R")
 
-    def _add_cell(self, prefix: str, placeholder: str) -> None:
+    def _add_cell(self, prefix: str, placeholder: str, side: str | None = None) -> None:
         fid = f"{prefix}_range"
+        if side:
+            self.append(side_tag(side))
         entry = TouchEntry(fid, placeholder=placeholder)
         entry.set_hexpand(True)
         self.entries[fid] = entry

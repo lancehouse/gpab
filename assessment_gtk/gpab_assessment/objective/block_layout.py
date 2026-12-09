@@ -26,7 +26,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Pango  # noqa: E402
 
-from ..widgets import make_subsection_header
+from ..widgets import make_subsection_header, side_tag
 from .grid_nav import GridNav
 
 CARD_MIN_WIDTH_PX = 440
@@ -118,9 +118,7 @@ class BlockCard(Gtk.Box, GridNav):
             cell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
             cell.set_hexpand(True)
             if group_labels:
-                cap = Gtk.Label(label=group_labels[i])
-                cap.add_css_class("grid-col-header")
-                cell.append(cap)
+                cell.append(side_tag(group_labels[i]))
             for w in widgets:
                 cell.append(w)
             width = (3 - start_col) if span_all else 1

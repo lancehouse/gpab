@@ -14,7 +14,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
-from ...widgets import FlagButton, RadioGroup, TouchEntry, AutoTextView, make_subsection_header
+from ...widgets import FlagButton, RadioGroup, TouchEntry, AutoTextView, make_subsection_header, side_tag
 from ...section_base import SectionBase
 
 # (prefix, display_label, indicator placeholder attr, [(field_id, label), ...])
@@ -208,6 +208,7 @@ class CRPSSection(Gtk.Box, SectionBase):
             row_ids = []
             for col_key, _hdr_lbl, unit in _LAT_COLS:
                 fid = f"crps_lat_{row_key}_{col_key}"
+                row.append(side_tag(col_key[0].upper()))
                 entry = TouchEntry(fid, placeholder=unit)
                 entry.set_hexpand(True)
                 entry.connect("changed", self._field_changed)

@@ -421,6 +421,18 @@ class FlagButton(CheckButton):
 # CycleField — label + single button cycling through a fixed state list
 # ---------------------------------------------------------------------------
 
+def side_tag(side: str) -> Gtk.Label:
+    """Small bold patient-side marker ("L"/"R") placed directly before a
+    bilateral objective cell that can't carry the side on itself — a
+    RadioGroup gang or a TouchEntry — so the side is visible on every row
+    in every state, not just in a column header that scrolls away.
+    (Single CycleField chips show it on the button instead: side=.)"""
+    lbl = Gtk.Label(label=side)
+    lbl.add_css_class("side-tag")
+    lbl.set_valign(Gtk.Align.CENTER)
+    return lbl
+
+
 class CycleField(Gtk.Box):
     """Generic base for a label + one button that cycles through a fixed list
     of states on click, each state carrying its own CSS class. Generalizes
@@ -448,7 +460,8 @@ class CycleField(Gtk.Box):
         "primary": "rb-primary", "default": "rb-default",
     }
 
-    def __init__(self, label: str, field_id: str, options: list[tuple[str, str]] | None = None) -> None:
+    def __init__(self, label: str, field_id: str, options: list[tuple[str, str]] | None = None,
+                 side: str | None = None) -> None:
         """label may be "" to omit the internal label — used where the
         caller places its own Label beside this widget instead (e.g.
         outcome_measures.py's inline "Dep: [score] [interp]" rows).
@@ -459,10 +472,17 @@ class CycleField(Gtk.Box):
         prepended automatically as the unanswered state) — lets a section
         with many one-off interpretation scales (DASS/PCS/PCL-5/ISI/PSEQ/...)
         use this widget directly instead of writing a subclass per scale.
+
+        side, when given ("L"/"R"/"C"), is shown on the button in every
+        state ("L ?" / "L Yes") — the patient's side for a bilateral
+        objective cell, so it never has to be inferred from screen position
+        (the patient faces the clinician, so their L is on the clinician's
+        R). Display only: value/collect are unchanged. See set_side().
         """
         super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.field_id = field_id
         self._value: str | None = None
+        self._side: str | None = side
 
         if options is not None:
             self.CYCLE = [None] + [opt_label for opt_label, _ in options]
@@ -546,8 +566,14 @@ class CycleField(Gtk.Box):
         self._apply()
         self.emit("changed")
 
+    def set_side(self, side: str | None) -> None:
+        """Show (or clear) a patient-side prefix on the button — see __init__."""
+        self._side = side
+        self._apply()
+
     def _apply(self) -> None:
-        self.button.set_label(self._value or "?")
+        text = self._value or "?"
+        self.button.set_label(f"{self._side} {text}" if self._side else text)
         for cls in self.CSS_CLASS.values():
             self.button.remove_css_class(cls)
         self.button.add_css_class(self.CSS_CLASS[self._value])

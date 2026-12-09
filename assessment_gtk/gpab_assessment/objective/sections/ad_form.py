@@ -152,7 +152,9 @@ class ADFormSection(Gtk.Box, GridDragSelect, SectionBase):
             if label and any(c.link for c in row.cells):
                 label = f"🔗 {label}"
             keys = [f"{r_idx}:{i}" for i in range(len(widgets))]
-            captions = [s.upper() for s in row.sides] if (row.sides and not all_sided) else None
+            # Every sided row captions each side inline (as well as any
+            # card header) — the side must be readable on the row itself.
+            captions = [s.upper() for s in row.sides] if row.sides else None
             card.add_row(label, groups, hint=row.hint, nav_keys=keys, group_labels=captions)
         self._register_drag_columns(columns)
         return card
@@ -165,6 +167,9 @@ class ADFormSection(Gtk.Box, GridDragSelect, SectionBase):
             groups = []
             for mod, _ in lg["modalities"]:
                 pair = [self._cell_widget(lg["cells"][(mod, lvl, side)], "", False) for side in ("l", "r")]
+                for side, w in zip(("L", "R"), pair):
+                    if isinstance(w, CycleField):
+                        w.set_side(side)
                 # 10 cycle buttons per row: the compact toggle size (as
                 # Neurological's 9-button UMN row uses) keeps the grid
                 # within a normal content width.

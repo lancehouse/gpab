@@ -37,7 +37,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GObject  # noqa: E402
 
-from ..widgets import RadioGroup, CycleField, AutoTextView, TouchEntry, make_subsection_header
+from ..widgets import RadioGroup, CycleField, AutoTextView, TouchEntry, make_subsection_header, side_tag
 from .grid_widgets import bilateral_header_row
 from .grid_drag_select import GridDragSelect
 from .rom_widgets import ROMRow
@@ -212,6 +212,8 @@ class GradeGroupWidget(Gtk.Box, GridDragSelect):
                 ids = [row["id"]]
             row_ids = []
             for col_idx, fid in enumerate(ids):
+                if self._bilateral:
+                    hrow.append(side_tag("L" if col_idx == 0 else "R"))
                 rg = RadioGroup(gang, fid)
                 rg.set_hexpand(True)
                 rg.connect("navigate", self._on_navigate)
@@ -414,7 +416,7 @@ class BilateralGridSpecialTestsWidget(Gtk.Box):
                     entry_box.append(lbl)
                     for side in ("l", "r"):
                         fid = f"st_{row['id']}_{side}"
-                        cf = CycleField("", fid, options=self._STATES)
+                        cf = CycleField("", fid, options=self._STATES, side=side.upper())
                         cf.connect("navigate", self._on_navigate)
                         self._cycles[fid] = cf
                         self._grid_pos[fid] = len(self._grid)

@@ -20,7 +20,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
-from ..widgets import CycleField, TouchEntry, AutoTextView, make_subsection_header
+from ..widgets import CycleField, TouchEntry, AutoTextView, make_subsection_header, side_tag
 
 _NORM_STATE = [("Norm", "success")]
 
@@ -65,12 +65,8 @@ class OPPAIVMTable(Gtk.Box):
             row_ids: list[str] = []
             sides = [("L", f"{prefix}_l"), ("R", f"{prefix}_r")] if bilateral else [(None, prefix)]
             for side_label, side_prefix in sides:
-                if side_label:
-                    slbl = Gtk.Label(label=side_label)
-                    slbl.set_size_request(16, -1)
-                    row.append(slbl)
                 norm_id = f"{side_prefix}_norm"
-                cf = CycleField("", norm_id, options=_NORM_STATE)
+                cf = CycleField("", norm_id, options=_NORM_STATE, side=side_label)
                 self._cycles[norm_id] = cf
                 row.append(cf)
                 row_ids.append(norm_id)
@@ -109,7 +105,7 @@ class OPPAIVMTable(Gtk.Box):
             row_ids = []
             for side in ("l", "c", "r"):
                 norm_id = f"{paivm_prefix}_{id_key}_{side}_norm"
-                cf = CycleField("", norm_id, options=_NORM_STATE)
+                cf = CycleField("", norm_id, options=_NORM_STATE, side=side.upper())
                 self._cycles[norm_id] = cf
                 row.append(cf)
                 row_ids.append(norm_id)
@@ -246,7 +242,7 @@ class BilateralNormTable(Gtk.Box):
             row_ids = []
             for side in ("l", "r"):
                 norm_id = f"{prefix}_{side}_norm"
-                cf = CycleField("", norm_id, options=_NORM_STATE)
+                cf = CycleField("", norm_id, options=_NORM_STATE, side=side.upper())
                 cf.connect("navigate", self._on_navigate)
                 self._cycles[norm_id] = cf
                 row.append(cf)
@@ -367,6 +363,7 @@ class StrengthGridTable(Gtk.Box):
             row_ids = []
             for side in ("l", "r"):
                 fid = f"{prefix}_{side}"
+                row.append(side_tag(side.upper()))
                 entry = TouchEntry(fid, placeholder=unit)
                 entry.set_hexpand(True)
                 entry.connect("navigate", self._on_navigate)
