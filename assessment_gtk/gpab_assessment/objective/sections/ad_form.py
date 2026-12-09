@@ -65,8 +65,10 @@ class ADFormSection(Gtk.Box, GridDragSelect, SectionBase):
         self._init_drag_select()
         self.set_margin_top(8)
         self.set_margin_bottom(8)
-        self.set_margin_start(8)
-        self.set_margin_end(8)
+        # 4, not 8: the myotome card's two full gangs per row must fit
+        # beside the KB/notes side panel — see block_layout.CARD_LABEL_COL_PX.
+        self.set_margin_start(4)
+        self.set_margin_end(4)
         self.form = load_form(form_id)
         self._resolver = resolver
         self._loading = False

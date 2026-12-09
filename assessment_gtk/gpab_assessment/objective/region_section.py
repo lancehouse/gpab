@@ -417,6 +417,7 @@ class BilateralGridSpecialTestsWidget(Gtk.Box):
                     for side in ("l", "r"):
                         fid = f"st_{row['id']}_{side}"
                         cf = CycleField("", fid, options=self._STATES, side=side.upper())
+                        cf.button.add_css_class("toggle-narrow")
                         cf.connect("navigate", self._on_navigate)
                         self._cycles[fid] = cf
                         self._grid_pos[fid] = len(self._grid)

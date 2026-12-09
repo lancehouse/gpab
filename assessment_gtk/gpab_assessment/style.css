@@ -36,6 +36,13 @@
    UMN row's 9 buttons) where the full 120px floor forces horizontal
    overflow — same widget, smaller footprint, opt in via CheckButton(...,
    compact=True) rather than a one-off size_request in the section. */
+/* Short-text cycle chips ("L Yes") in dense bilateral rows (Special
+   Tests, SIJ) — the 120px floor above is sized for long flag labels and
+   pushed Special Tests just past the width left by the KB/notes panel. */
+.clinical-toggle.toggle-narrow {
+    min-width: 76px;
+}
+
 .clinical-toggle.toggle-compact {
     min-width: 58px;
     font-size: 0.78rem;
@@ -329,8 +336,17 @@ entry {
     padding: 4px;
 }
 
+/* topbar.py wraps the chips in a FlowBox — strip its child padding. */
+.subsection-nav-bar flowboxchild {
+    padding: 0;
+    min-height: 0;
+    background: transparent;
+}
+
 .subsection-nav-btn {
     min-height: 40px;
+    min-width: 0;
+    padding: 4px 8px;
     font-size: 0.85rem;
     background: transparent;
     color: white;
@@ -396,7 +412,7 @@ entry {
 .block-card {
     border: 1px solid alpha(currentColor, 0.25);
     border-radius: 4px;
-    padding: 6px 8px;
+    padding: 6px 4px;
 }
 .block-card-title {
     font-weight: bold;
@@ -420,7 +436,7 @@ entry {
 .side-tag {
     font-weight: bold;
     font-size: 1rem;
-    min-width: 16px;
+    min-width: 12px;
 }
 
 .grid-row {

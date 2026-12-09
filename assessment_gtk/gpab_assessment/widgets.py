@@ -331,6 +331,13 @@ class CheckButton(Gtk.Button):
         label_widget.set_wrap(True)
         label_widget.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
         label_widget.set_justify(Gtk.Justification.CENTER)
+        # _apply() writes text into THIS label, never Gtk.Button.set_label():
+        # set_label() swaps in a fresh, non-wrapping Label, which silently
+        # undid the wrap above (found 2026-12-09) — every flag's minimum
+        # width was its whole label on one line, so long criteria (Pain
+        # Classification) and CRPS flag rows couldn't shrink beside the
+        # KB/notes panel.
+        self._label_widget = label_widget
 
         self.add_css_class("clinical-toggle")
         if compact:
@@ -363,7 +370,7 @@ class CheckButton(Gtk.Button):
     def _apply(self) -> None:
         suffix, css_class = self.STATES[self._state]
         text = f"{self.base_label} {suffix}".strip() if suffix else self.base_label
-        self.set_label(text)
+        self._label_widget.set_label(text)
         for _, cls in self.STATES:
             self.remove_css_class(cls)
         self.add_css_class(css_class)

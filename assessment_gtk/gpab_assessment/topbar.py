@@ -48,6 +48,19 @@ class SubsectionNavBar(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         self.add_css_class("subsection-nav-bar")
         self._headings: list[tuple[str, str]] = []
+        # Chips live in a FlowBox so they WRAP onto a second row instead of
+        # setting the window's minimum width (2026-12-09): as one fixed row,
+        # Neurological's 9 chips + the region chips needed 1578px, wider
+        # than the 1440px Yoga screen, so fullscreen clipped the right side
+        # of every Objective tab. The FlowBox's minimum is its widest chip.
+        self._flow = Gtk.FlowBox()
+        self._flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._flow.set_homogeneous(False)
+        self._flow.set_max_children_per_line(64)
+        self._flow.set_column_spacing(2)
+        self._flow.set_row_spacing(2)
+        self._flow.set_hexpand(True)
+        self.append(self._flow)
 
     def set_headings(self, headings: list[tuple[str, str]]) -> None:
         """headings: (label, anchor_id) pairs, same shape as one
@@ -58,16 +71,15 @@ class SubsectionNavBar(Gtk.Box):
         if headings == self._headings:
             return
         self._headings = headings
-        child = self.get_first_child()
-        while child is not None:
-            nxt = child.get_next_sibling()
-            self.remove(child)
-            child = nxt
+        self._flow.remove_all()
         for label, anchor_id in headings:
             btn = Gtk.Button(label=label)
             btn.add_css_class("subsection-nav-btn")
             btn.connect("clicked", self._on_clicked, anchor_id)
-            self.append(btn)
+            self._flow.append(btn)
+            # The FlowBoxChild wrapper mustn't take its own focus stop —
+            # Tab should land on the button, as before.
+            btn.get_parent().set_focusable(False)
 
     def _on_clicked(self, _btn, anchor_id: str) -> None:
         self.emit("jump", anchor_id)
