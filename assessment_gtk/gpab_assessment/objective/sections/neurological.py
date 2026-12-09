@@ -145,8 +145,10 @@ class NeurologicalSection(Gtk.Box, GridNav, GridDragSelect, SectionBase):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.set_margin_top(8)
         self.set_margin_bottom(8)
-        self.set_margin_start(8)
-        self.set_margin_end(8)
+        # 4, not 8: every px counts for the two 6-chip gangs beside the
+        # side panel — see grid_widgets.GRID_LABEL_COL_PX.
+        self.set_margin_start(4)
+        self.set_margin_end(4)
         self._loading = False
         self._on_changed = None
 

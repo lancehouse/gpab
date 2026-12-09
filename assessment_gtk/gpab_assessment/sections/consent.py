@@ -121,6 +121,10 @@ class ConsentSection(Gtk.Box, SectionBase):
             self.belief_hurt_harm, self.belief_unsafe, self.belief_passive,
             self.belief_rehab, self.belief_high_se, self.belief_internal_locus,
         ):
+            # Narrower floor than the 120px default: six short flags in one
+            # homogeneous row set Consent's minimum width, and were what
+            # pushed it past the space left by the KB/notes side panel.
+            w.add_css_class("toggle-narrow")
             belief_row.append(w)
         self.append(belief_row)
 

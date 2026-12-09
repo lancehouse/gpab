@@ -26,11 +26,20 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Pango  # noqa: E402
 
-from ..widgets import make_subsection_header
+from ..widgets import make_subsection_header, side_tag
 from .grid_nav import GridNav
 
-CARD_MIN_WIDTH_PX = 440
+# 440 -> 400 (2026-12-09): two fixed columns (Standing) at 440 needed
+# 888px, past the ~845px left beside the KB/notes side panel.
+CARD_MIN_WIDTH_PX = 400
+# Label column floor. Wide cards (full-width, e.g. the myotome card with
+# two 6-chip gangs per row) get the narrow floor so they fit beside the
+# KB/notes side panel (~845px at 1440px) — 2026-12-09; their labels wrap
+# word-wise when squeezed. Normal cards keep 150: narrowing those too made
+# GTK's height-for-width estimate for the two fixed Standing columns
+# inconsistent (a "Trying to measure GtkBox ... for height" warning).
 CARD_LABEL_COL_PX = 150
+WIDE_CARD_LABEL_COL_PX = 72
 
 
 class BlockCard(Gtk.Box, GridNav):
@@ -52,7 +61,7 @@ class BlockCard(Gtk.Box, GridNav):
         if note:
             self.append(self._note_label(note))
 
-        self.grid = Gtk.Grid(column_spacing=6, row_spacing=4)
+        self.grid = Gtk.Grid(column_spacing=4, row_spacing=4)
         self.grid.set_hexpand(True)
         self.append(self.grid)
         self._row = 0
@@ -68,7 +77,7 @@ class BlockCard(Gtk.Box, GridNav):
 
     def _label(self, text: str, hint: str = "") -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.set_size_request(CARD_LABEL_COL_PX, -1)
+        box.set_size_request(WIDE_CARD_LABEL_COL_PX if self.wide else CARD_LABEL_COL_PX, -1)
         box.set_valign(Gtk.Align.CENTER)
         lbl = Gtk.Label(label=text)
         lbl.set_halign(Gtk.Align.START)
@@ -115,12 +124,10 @@ class BlockCard(Gtk.Box, GridNav):
             self.grid.attach(self._label(label, hint), 0, self._row, 1, 1)
         span_all = len(groups) == 1
         for i, widgets in enumerate(groups):
-            cell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+            cell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
             cell.set_hexpand(True)
             if group_labels:
-                cap = Gtk.Label(label=group_labels[i])
-                cap.add_css_class("grid-col-header")
-                cell.append(cap)
+                cell.append(side_tag(group_labels[i]))
             for w in widgets:
                 cell.append(w)
             width = (3 - start_col) if span_all else 1

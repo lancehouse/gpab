@@ -196,7 +196,9 @@ class LumbarSpecialTables(Gtk.Box):
             hrow.append(lbl)
             ids = [f"{new_id}_l", f"{new_id}_r"] if bilateral else [new_id]
             for fid in ids:
-                cf = CycleField("", fid, options=_SIJ_STATES)
+                side = fid[-1].upper() if bilateral else None
+                cf = CycleField("", fid, options=_SIJ_STATES, side=side)
+                cf.button.add_css_class("toggle-narrow")
                 cf.connect("navigate", self._on_navigate)
                 self._fields[fid] = cf
                 hrow.append(cf)

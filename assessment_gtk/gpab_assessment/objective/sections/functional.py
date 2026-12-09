@@ -19,7 +19,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
-from ...widgets import RadioGroup, TouchEntry, AutoTextView, make_subsection_header
+from ...widgets import RadioGroup, TouchEntry, AutoTextView, make_subsection_header, side_tag
 from ...section_base import SectionBase
 from ..grid_nav import GridNav
 
@@ -160,7 +160,9 @@ class FunctionalSection(Gtk.Box, GridNav, SectionBase):
             lbl.set_halign(Gtk.Align.START)
             lbl.set_size_request(150, -1)
             row.append(lbl)
-            for fid in ids:
+            for i, fid in enumerate(ids):
+                if len(ids) == 2:
+                    row.append(side_tag("L" if i == 0 else "R"))
                 entry = TouchEntry(fid, placeholder="s")
                 entry.set_hexpand(True)
                 entry.connect("changed", self._field_changed)
