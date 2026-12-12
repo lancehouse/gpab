@@ -14,7 +14,13 @@
  * main copy, promoted 2026-09-01, pointed at gpab-stable/assessment_gtk
  * rather than dev's own checkout (see CLAUDE.md's "Branch and deployment
  * rules"). */
-#define GPAB_SITE_PACKAGES "/home/lance/Projects/gpab/gpab-stable/assessment_gtk/.venv/lib/python3.14/site-packages"
+/* Python version comes from the Python.h this was compiled against, so a
+ * distro Python bump (e.g. Fedora 45: 3.14 -> 3.15) only needs a rebuild +
+ * venv recreate, not an edit here. */
+#define GPAB_STR_(x) #x
+#define GPAB_STR(x)  GPAB_STR_(x)
+#define GPAB_PYVER   GPAB_STR(PY_MAJOR_VERSION) "." GPAB_STR(PY_MINOR_VERSION)
+#define GPAB_SITE_PACKAGES "/home/lance/Projects/gpab/gpab-stable/assessment_gtk/.venv/lib/python" GPAB_PYVER "/site-packages"
 #define GPAB_APP_ROOT      "/home/lance/Projects/gpab/gpab-stable/assessment_gtk"
 
 static AppState *g_app = NULL;
