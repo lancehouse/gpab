@@ -106,6 +106,10 @@ of every file — a bug in dev code cannot reach it just by existing on disk. Th
 (`com.gpab.bodychart.desktop`, `Exec=…/gpab-stable/bodychart/build-stable/bodychart`) points at
 `gpabs`'s stable binary — that's the one actually used for real patient sessions. `gpabd`/the
 dev binary are for testing changes before they're promoted, not daily clinical use.
+Dev's bodychart registers as `com.gpab.bodychart.dev` and stable's as `com.gpab.bodychart`
+(chosen at runtime in `main.c` from whether the binary's path contains `/gpab-stable/`), so
+running `gpabd` while the stable app is open starts a real dev instance rather than silently
+re-activating stable (that hand-off hid dev changes until 2026-12-12).
 
 `bodychart/src/py_embed.c` differs from its `dev`-branch copy in the `GPAB_SITE_PACKAGES`/
 `GPAB_APP_ROOT` path constants only — worktree-specific by necessity (embedding links the
