@@ -53,6 +53,7 @@ typedef struct {
      * overlay state changes. */
     cairo_surface_t *bg_cache;
     int              bg_w, bg_h;
+    int              bg_view;   /* quad slots 2/3 cycle view in place */
     double           bg_zoom, bg_pan_x, bg_pan_y, bg_scale;
     gboolean         bg_overlay_visible;
     int              bg_overlay_category, bg_overlay_index;
@@ -1460,6 +1461,7 @@ static gboolean bg_cache_stale(ColData *cd, int w, int h, double scale)
 {
     AppState *app = cd->app;
     return !cd->bg_valid || !cd->bg_cache ||
+           cd->bg_view != (int)cd->view ||
            cd->bg_w != w || cd->bg_h != h || cd->bg_scale != scale ||
            cd->bg_zoom  != *cd->p_zoom  ||
            cd->bg_pan_x != *cd->p_pan_x || cd->bg_pan_y != *cd->p_pan_y ||
@@ -1472,8 +1474,12 @@ static gboolean bg_cache_stale(ColData *cd, int w, int h, double scale)
 static void rebuild_bg_cache(ColData *cd, int w, int h, double scale)
 {
     AppState *app = cd->app;
-    if (cd->bg_cache) cairo_surface_destroy(cd->bg_cache);
-    cd->bg_cache = col_cache_surface_new(w, h, scale);
+    /* Same size/scale (zoom, pan, overlay change): repaint in place rather
+     * than reallocating several MB every pinch/pan frame. */
+    if (!cd->bg_cache || cd->bg_w != w || cd->bg_h != h || cd->bg_scale != scale) {
+        if (cd->bg_cache) cairo_surface_destroy(cd->bg_cache);
+        cd->bg_cache = col_cache_surface_new(w, h, scale);
+    }
 
     cairo_t *cr = cairo_create(cd->bg_cache);
     cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
@@ -1483,6 +1489,7 @@ static void rebuild_bg_cache(ColData *cd, int w, int h, double scale)
     cairo_destroy(cr);
 
     cd->bg_w = w;  cd->bg_h = h;  cd->bg_scale = scale;
+    cd->bg_view = (int)cd->view;
     cd->bg_zoom  = *cd->p_zoom;
     cd->bg_pan_x = *cd->p_pan_x;  cd->bg_pan_y = *cd->p_pan_y;
     cd->bg_overlay_visible  = app->overlay_visible;
@@ -1928,7 +1935,12 @@ static guint stylus_motion_samples(GdkEvent *event, ColData *cd,
     }
     g_free(hist);
 
-    /* The event's own (already widget-local) position comes last. */
+    /* The event's own (already widget-local) position comes last — unless
+     * history already ended on it (some GTK versions include the event in
+     * its own history), which would add a duplicate point. */
+    if (n > 0 && fabs(smp[n-1].x - cd->mouse_x) < 0.01 &&
+                 fabs(smp[n-1].y - cd->mouse_y) < 0.01)
+        n--;
     smp[n++] = (PenSample){ cd->mouse_x, cd->mouse_y,
                             event_effective_pressure(event, app) };
 
