@@ -21,6 +21,9 @@
 #define GPAB_STR(x)  GPAB_STR_(x)
 #define GPAB_PYVER   GPAB_STR(PY_MAJOR_VERSION) "." GPAB_STR(PY_MINOR_VERSION)
 #define GPAB_SITE_PACKAGES "/home/lance/Projects/gpab/gpab-stable/assessment_gtk/.venv/lib/python" GPAB_PYVER "/site-packages"
+/* Fedora 45's venvs put compiled packages (pydantic_core) in a separate,
+ * real lib64/ dir rather than a symlink to lib/ — both must be on sys.path. */
+#define GPAB_SITE_PACKAGES64 "/home/lance/Projects/gpab/gpab-stable/assessment_gtk/.venv/lib64/python" GPAB_PYVER "/site-packages"
 #define GPAB_APP_ROOT      "/home/lance/Projects/gpab/gpab-stable/assessment_gtk"
 
 static AppState *g_app = NULL;
@@ -77,6 +80,7 @@ void py_embed_init(AppState *app)
 
     PyRun_SimpleString(
         "import sys\n"
+        "sys.path.insert(0, '" GPAB_SITE_PACKAGES64 "')\n"
         "sys.path.insert(0, '" GPAB_SITE_PACKAGES "')\n"
         "sys.path.insert(0, '" GPAB_APP_ROOT "')\n"
     );
