@@ -146,8 +146,19 @@ int main(int argc, char *argv[])
      * class of bug fixed for gpab itself in integration.c. See CLAUDE.md's
      * isolation guarantee — this file is deliberately modified here only,
      * ~/Projects/pab's own main.c is untouched. */
+    /* Dev (gpabd) vs stable (gpabs / GNOME icon) must not share an app ID
+     * either: with one ID, running gpabd while the stable bodychart is open
+     * silently re-activated the STABLE process (found 2026-12-12 — a dev
+     * build's changes appeared to have no effect). Chosen at runtime from
+     * the binary's own path so this file stays identical on dev and main. */
+    const char *app_id = "com.gpab.bodychart.dev";
+    {
+        char *exe = g_file_read_link("/proc/self/exe", NULL);
+        if (exe && strstr(exe, "/gpab-stable/")) app_id = "com.gpab.bodychart";
+        g_free(exe);
+    }
     GtkApplication *gtk_app = gtk_application_new(
-        "com.gpab.bodychart",
+        app_id,
         G_APPLICATION_DEFAULT_FLAGS);
 
     /* Embeds gpab's Python assessment app in this process (merged-app spike,
