@@ -42,6 +42,22 @@ typedef struct {
     int              cache_stroke_version;
     int              cache_w, cache_h;               /* widget dims at last rebuild */
     double           cache_zoom, cache_pan_x, cache_pan_y; /* viewport at last rebuild */
+    double           cache_scale;                    /* GdkSurface scale at last rebuild */
+
+    /* Static-background offscreen cache (white fill + body outline + overlay).
+     * The outline SVGs are re-rendered by librsvg on every frame otherwise —
+     * posterior.svg embeds its full-size source JPEG under the traced path,
+     * so it costs ~23 ms/frame vs anterior's ~4 ms, which is why stylus
+     * drawing felt clunky on the posterior view only (frames dropped below
+     * 60 Hz while drawing). Rebuilt only when the viewport, display scale or
+     * overlay state changes. */
+    cairo_surface_t *bg_cache;
+    int              bg_w, bg_h;
+    double           bg_zoom, bg_pan_x, bg_pan_y, bg_scale;
+    gboolean         bg_overlay_visible;
+    int              bg_overlay_category, bg_overlay_index;
+    float            bg_overlay_alpha;
+    gboolean         bg_valid;
 } ColData;
 
 static ColData g_col[8];
@@ -1391,6 +1407,91 @@ void canvas_render_view(AppState *app, cairo_t *cr, BodyView view,
  *                                                                               *
  * Cache space: body (0,0) maps to pixel (0,0); body (200,400) → pixel          *
  * (400,800).  The transform is simply scale(2,2) from body space.              */
+/* Device pixels per logical pixel for the window this column lives in
+ * (fractional, e.g. 1.333 on the Yoga). Offscreen caches are built at this
+ * resolution so blitting them back is 1:1 with the real framebuffer rather
+ * than upsampled from logical pixels (which made committed strokes soft). */
+static double col_device_scale(ColData *cd)
+{
+    GtkNative *nat = gtk_widget_get_native(cd->da);
+    GdkSurface *surf = nat ? gtk_native_get_surface(nat) : NULL;
+    double sc = surf ? gdk_surface_get_scale(surf) : 1.0;
+    return (sc > 0.0) ? sc : 1.0;
+}
+
+static cairo_surface_t *col_cache_surface_new(int w, int h, double scale)
+{
+    cairo_surface_t *cs = cairo_image_surface_create(
+        CAIRO_FORMAT_ARGB32, (int)ceil(w * scale), (int)ceil(h * scale));
+    cairo_surface_set_device_scale(cs, scale, scale);
+    return cs;
+}
+
+/* Body outline + overlay, in body space (caller has applied the col
+ * transform). Shared by the background cache and nothing else — export
+ * (canvas_render_view) keeps its own uncached path. */
+static void draw_col_background_body(cairo_t *cr, ColData *cd)
+{
+    AppState *app = cd->app;
+
+    cairo_set_source_rgb(cr, 0.18, 0.18, 0.18);
+    cairo_set_line_width(cr, 1.8);
+    body_outline_draw(cr, cd->view);
+
+    if (app->overlay_visible && app->overlay_category != OVERLAY_NONE) {
+        if (app->overlay_category == OVERLAY_DERMATOME ||
+            app->overlay_category == OVERLAY_PERIPHERAL) {
+            cairo_push_group(cr);
+            if (app->overlay_category == OVERLAY_DERMATOME)
+                overlay_svg_draw_derm(cr, (int)cd->view);
+            else
+                overlay_svg_draw_periph(cr, (int)cd->view);
+            cairo_pop_group_to_source(cr);
+            cairo_paint_with_alpha(cr, app->overlay_alpha);
+        } else {
+            const OverlayDef *ov = overlay_get(app->overlay_category,
+                                               app->overlay_index);
+            if (ov) overlay_draw(cr, ov, (int)cd->view, app->overlay_alpha);
+        }
+    }
+}
+
+static gboolean bg_cache_stale(ColData *cd, int w, int h, double scale)
+{
+    AppState *app = cd->app;
+    return !cd->bg_valid || !cd->bg_cache ||
+           cd->bg_w != w || cd->bg_h != h || cd->bg_scale != scale ||
+           cd->bg_zoom  != *cd->p_zoom  ||
+           cd->bg_pan_x != *cd->p_pan_x || cd->bg_pan_y != *cd->p_pan_y ||
+           cd->bg_overlay_visible  != app->overlay_visible ||
+           cd->bg_overlay_category != (int)app->overlay_category ||
+           cd->bg_overlay_index    != app->overlay_index ||
+           cd->bg_overlay_alpha    != app->overlay_alpha;
+}
+
+static void rebuild_bg_cache(ColData *cd, int w, int h, double scale)
+{
+    AppState *app = cd->app;
+    if (cd->bg_cache) cairo_surface_destroy(cd->bg_cache);
+    cd->bg_cache = col_cache_surface_new(w, h, scale);
+
+    cairo_t *cr = cairo_create(cd->bg_cache);
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+    cairo_paint(cr);
+    apply_col_transform(cr, cd, (double)w, (double)h);
+    draw_col_background_body(cr, cd);
+    cairo_destroy(cr);
+
+    cd->bg_w = w;  cd->bg_h = h;  cd->bg_scale = scale;
+    cd->bg_zoom  = *cd->p_zoom;
+    cd->bg_pan_x = *cd->p_pan_x;  cd->bg_pan_y = *cd->p_pan_y;
+    cd->bg_overlay_visible  = app->overlay_visible;
+    cd->bg_overlay_category = (int)app->overlay_category;
+    cd->bg_overlay_index    = app->overlay_index;
+    cd->bg_overlay_alpha    = app->overlay_alpha;
+    cd->bg_valid = TRUE;
+}
+
 static void rebuild_stroke_cache(ColData *cd)
 {
     AppState *app = cd->app;
@@ -1403,9 +1504,10 @@ static void rebuild_stroke_cache(ColData *cd)
     int h = gtk_widget_get_height(cd->da);
     if (w <= 0 || h <= 0) return;
 
+    double scale = col_device_scale(cd);
     if (cd->stroke_cache)
         cairo_surface_destroy(cd->stroke_cache);
-    cd->stroke_cache = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    cd->stroke_cache = col_cache_surface_new(w, h, scale);
 
     cairo_t *cr = cairo_create(cd->stroke_cache);
     cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -1453,6 +1555,7 @@ static void rebuild_stroke_cache(ColData *cd)
     cd->cache_zoom  = *cd->p_zoom;
     cd->cache_pan_x = *cd->p_pan_x;
     cd->cache_pan_y = *cd->p_pan_y;
+    cd->cache_scale = scale;
     /* END BLUR FIX [2/3] */
 }
 
@@ -1464,8 +1567,7 @@ static void on_col_draw(GtkDrawingArea *da, cairo_t *cr,
     AppState *app = cd->app;
     (void)da;
 
-    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
-    cairo_paint(cr);
+    gint64 t_start = g_get_monotonic_time();
 
     /* BLUR FIX [3/3]: save the widget-level matrix before body transform so
      * we can blit the cache back at 1:1 screen pixels.
@@ -1474,31 +1576,17 @@ static void on_col_draw(GtkDrawingArea *da, cairo_t *cr,
     cairo_get_matrix(cr, &device_matrix);
     /* END BLUR FIX [3/3 — continued in cache stamp below] */
 
+    /* White fill + body outline + overlay, from the background cache */
+    {
+        double scale = col_device_scale(cd);
+        if (bg_cache_stale(cd, width, height, scale))
+            rebuild_bg_cache(cd, width, height, scale);
+        cairo_set_source_surface(cr, cd->bg_cache, 0.0, 0.0);
+        cairo_paint(cr);
+    }
+
     cairo_save(cr);
     apply_col_transform(cr, cd, width, height);
-
-    /* Body outline */
-    cairo_set_source_rgb(cr, 0.18, 0.18, 0.18);
-    cairo_set_line_width(cr, 1.8);
-    body_outline_draw(cr, cd->view);
-
-    /* Overlay */
-    if (app->overlay_visible && app->overlay_category != OVERLAY_NONE) {
-        if (app->overlay_category == OVERLAY_DERMATOME ||
-            app->overlay_category == OVERLAY_PERIPHERAL) {
-            cairo_push_group(cr);
-            if (app->overlay_category == OVERLAY_DERMATOME)
-                overlay_svg_draw_derm(cr, (int)cd->view);
-            else
-                overlay_svg_draw_periph(cr, (int)cd->view);
-            cairo_pop_group_to_source(cr);
-            cairo_paint_with_alpha(cr, app->overlay_alpha);
-        } else {
-            const OverlayDef *ov = overlay_get(app->overlay_category,
-                                               app->overlay_index);
-            if (ov) overlay_draw(cr, ov, (int)cd->view, app->overlay_alpha);
-        }
-    }
 
     if (app->current_mode == APP_MODE_SUBJECTIVE) {
         /* ── Committed strokes/arrows via offscreen cache ──────────────────── *
@@ -1518,7 +1606,8 @@ static void on_col_draw(GtkDrawingArea *da, cairo_t *cr,
             cd->cache_h     != height                       ||
             cd->cache_zoom  != *cd->p_zoom                  ||
             cd->cache_pan_x != *cd->p_pan_x                 ||
-            cd->cache_pan_y != *cd->p_pan_y)
+            cd->cache_pan_y != *cd->p_pan_y ||
+            cd->cache_scale != col_device_scale(cd))
             rebuild_stroke_cache(cd);
 
         if (cd->stroke_cache) {
@@ -1590,6 +1679,13 @@ static void on_col_draw(GtkDrawingArea *da, cairo_t *cr,
         else
             draw_obj_legend(cr, app, lsx, lsy);
     }
+
+    /* BODYCHART_FRAME_TIMING=1 logs per-frame draw cost, per view. */
+    static int timing = -1;
+    if (timing < 0) timing = g_getenv("BODYCHART_FRAME_TIMING") != NULL;
+    if (timing)
+        g_printerr("frame view=%d %.2f ms\n", (int)cd->view,
+                   (g_get_monotonic_time() - t_start) / 1000.0);
 }
 
 /* ── Objective chart hit-testing (body-space) ────────────────────────────── */
@@ -1777,19 +1873,73 @@ static void draw_pencil_strokes_body(AppState *app, cairo_t *cr, int view, doubl
 }
 
 /* ── Pressure helper (raw GdkEvent — no gesture required) ───────────────── */
-static double event_effective_pressure(GdkEvent *ev, const AppState *app)
+static double raw_effective_pressure(double pressure, double xt, double yt,
+                                     const AppState *app)
 {
-    gdouble pressure = 0.5;
-    gdk_event_get_axis(ev, GDK_AXIS_PRESSURE, &pressure);
     pressure = CLAMP(pressure, 0.0, 1.0);
     if (app->pen_tilt_weight > 0.0f) {
-        gdouble xt = 0.0, yt = 0.0;
-        gdk_event_get_axis(ev, GDK_AXIS_XTILT, &xt);
-        gdk_event_get_axis(ev, GDK_AXIS_YTILT, &yt);
         double tilt = sqrt(xt * xt + yt * yt) * (1.0 / G_SQRT2);
         pressure = CLAMP(pressure + tilt * (double)app->pen_tilt_weight, 0.0, 1.0);
     }
     return pow(fmax(pressure, 0.01), (double)app->pen_gamma);
+}
+
+static double event_effective_pressure(GdkEvent *ev, const AppState *app)
+{
+    gdouble pressure = 0.5, xt = 0.0, yt = 0.0;
+    gdk_event_get_axis(ev, GDK_AXIS_PRESSURE, &pressure);
+    if (app->pen_tilt_weight > 0.0f) {
+        gdk_event_get_axis(ev, GDK_AXIS_XTILT, &xt);
+        gdk_event_get_axis(ev, GDK_AXIS_YTILT, &yt);
+    }
+    return raw_effective_pressure(pressure, xt, yt, app);
+}
+
+/* ── Stylus motion samples (coalesced history + the event itself) ───────── *
+ * GTK4 compresses motion events to one per frame; the pen samples that
+ * arrived in between are kept on the event as history. Reading only the
+ * event's own position (as this used to) throws those away, so a slow frame
+ * turned a curve into a few long straight chords — what made writing feel
+ * clunky. Every sample is mapped surface→widget exactly like the event. */
+typedef struct { double x, y, p; } PenSample;
+
+static guint stylus_motion_samples(GdkEvent *event, ColData *cd,
+                                   const AppState *app, PenSample **out)
+{
+    guint n_hist = 0;
+    GdkTimeCoord *hist = gdk_event_get_history(event, &n_hist);
+    PenSample *smp = g_new(PenSample, n_hist + 1);
+    GtkWidget *native = GTK_WIDGET(gtk_widget_get_native(cd->da));
+    guint n = 0;
+
+    for (guint i = 0; i < n_hist; i++) {
+        const GdkTimeCoord *tc = &hist[i];
+        if (!(tc->flags & GDK_AXIS_FLAG_X) || !(tc->flags & GDK_AXIS_FLAG_Y))
+            continue;
+        graphene_point_t src = { (float)tc->axes[GDK_AXIS_X],
+                                 (float)tc->axes[GDK_AXIS_Y] }, dst;
+        if (!gtk_widget_compute_point(native, cd->da, &src, &dst)) continue;
+        double pr = (tc->flags & GDK_AXIS_FLAG_PRESSURE)
+                        ? tc->axes[GDK_AXIS_PRESSURE] : 0.5;
+        double xt = (tc->flags & GDK_AXIS_FLAG_XTILT) ? tc->axes[GDK_AXIS_XTILT] : 0.0;
+        double yt = (tc->flags & GDK_AXIS_FLAG_YTILT) ? tc->axes[GDK_AXIS_YTILT] : 0.0;
+        smp[n++] = (PenSample){ dst.x, dst.y,
+                                raw_effective_pressure(pr, xt, yt, app) };
+    }
+    g_free(hist);
+
+    /* The event's own (already widget-local) position comes last. */
+    smp[n++] = (PenSample){ cd->mouse_x, cd->mouse_y,
+                            event_effective_pressure(event, app) };
+
+    static int dbg = -1;
+    if (dbg < 0) dbg = g_getenv("BODYCHART_PEN_DEBUG") != NULL;
+    if (dbg && n > 1)
+        g_printerr("pen motion: %u samples, last hist (%.1f,%.1f) event (%.1f,%.1f)\n",
+                   n, smp[n-2].x, smp[n-2].y, smp[n-1].x, smp[n-1].y);
+
+    *out = smp;
+    return n;
 }
 
 /* ── Floating goniometer-chart interaction ─────────────────────────────── *
@@ -2128,26 +2278,44 @@ static gboolean on_stylus_legacy(GtkEventControllerLegacy *ctrl,
             return TRUE;
         }
         if (app->tool == TOOL_ARROW && app->arrow_drawing) {
-            double bx, by;
-            screen_to_body(cd, x, y, &bx, &by);
+            PenSample *smp;
+            guint n = stylus_motion_samples(event, cd, app, &smp);
+            double bx = 0, by = 0;
+            for (guint i = 0; i < n; i++) {
+                screen_to_body(cd, smp[i].x, smp[i].y, &bx, &by);
+                arrow_track_add(app, bx, by);
+            }
+            g_free(smp);
             app->arrow_x2 = bx;
             app->arrow_y2 = by;
-            arrow_track_add(app, bx, by);
             gtk_widget_queue_draw(cd->da);
             return TRUE;
         }
         if (app->current_mode == APP_MODE_OBJECTIVE && app->obj_active_zone) {
-            double bx, by;
-            screen_to_body(cd, x, y, &bx, &by);
-            obj_zone_add_pt(app->obj_active_zone, (float)bx, (float)by,
-                             (float)event_effective_pressure(event, app));
+            PenSample *smp;
+            guint n = stylus_motion_samples(event, cd, app, &smp);
+            for (guint i = 0; i < n; i++) {
+                double bx, by;
+                screen_to_body(cd, smp[i].x, smp[i].y, &bx, &by);
+                obj_zone_add_pt(app->obj_active_zone, (float)bx, (float)by,
+                                 (float)smp[i].p);
+            }
+            g_free(smp);
             gtk_widget_queue_draw(cd->da);
             return TRUE;
         }
+        /* Pen hovering (no stroke in progress): nothing on screen changes,
+         * so don't redraw — every hover sample used to trigger a full frame. */
+        if (!app->active_stroke) return TRUE;
         {
-            double bx, by;
-            screen_to_body(cd, x, y, &bx, &by);
-            input_motion(app, bx, by, event_effective_pressure(event, app));
+            PenSample *smp;
+            guint n = stylus_motion_samples(event, cd, app, &smp);
+            for (guint i = 0; i < n; i++) {
+                double bx, by;
+                screen_to_body(cd, smp[i].x, smp[i].y, &bx, &by);
+                input_motion(app, bx, by, smp[i].p);
+            }
+            g_free(smp);
         }
         gtk_widget_queue_draw(cd->da);
         return TRUE;
@@ -2763,6 +2931,10 @@ GtkWidget *canvas_new(AppState *app)
         if (g_col[i].stroke_cache) {
             cairo_surface_destroy(g_col[i].stroke_cache);
             g_col[i].stroke_cache = NULL;
+        }
+        if (g_col[i].bg_cache) {
+            cairo_surface_destroy(g_col[i].bg_cache);
+            g_col[i].bg_cache = NULL;
         }
     }
     for (int i = 0; i < 4; i++) {
