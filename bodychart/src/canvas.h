@@ -100,6 +100,12 @@ struct _AppState {
     float       pen_p_min;          /* curved pressure at lightest touch, 0–1; default 0.06 */
     float       pen_p_max;          /* curved pressure at full press, 0–1; default 0.65 */
     float       pen_smoothing;      /* pressure low-pass, 0=off … 0.9=heavy; default 0.35 */
+    /* Constant-pain (FILL_SOLID) pen in fine mode has a 32× width range, so it
+     * gets its own steeper curve/band; every other pen uses the one above. */
+    float       pen_solid_gamma;    /* default 3.0 */
+    float       pen_solid_p_min;    /* default 0.0 */
+    float       pen_solid_p_max;    /* default 0.5 */
+    gboolean    pen_eraser_wide;    /* eraser/eraser-button held = wide pen, not Erase */
     gboolean    pen_wide_mode;      /* FALSE=thin band, TRUE=wide band */
     gboolean    pen_palm_reject;    /* reject touch within 500ms of stylus; default TRUE */
     BtnAction   pen_btn_action;     /* barrel button behaviour */
