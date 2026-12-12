@@ -68,11 +68,8 @@ static void settings_path(char *buf, size_t len)
     snprintf(buf, len, "%s/.config/pab/settings.conf", home);
 }
 
-void settings_load(AppState *app)
+static void settings_load_file(AppState *app, const char *path)
 {
-    char path[512];
-    settings_path(path, sizeof(path));
-
     FILE *f = fopen(path, "r");
     if (!f) return;
 
@@ -121,6 +118,15 @@ void settings_load(AppState *app)
         } else if (strcmp(key, "pen_x_width") == 0) {
             float v = (float)atof(val);
             if (v >= 0.1f && v <= 5.0f) app->pen_x_width = v;
+        } else if (strcmp(key, "pen_p_min") == 0) {
+            float v = (float)atof(val);
+            if (v >= 0.0f && v <= 1.0f) app->pen_p_min = v;
+        } else if (strcmp(key, "pen_p_max") == 0) {
+            float v = (float)atof(val);
+            if (v >= 0.0f && v <= 1.0f) app->pen_p_max = v;
+        } else if (strcmp(key, "pen_smoothing") == 0) {
+            float v = (float)atof(val);
+            if (v >= 0.0f && v <= 0.9f) app->pen_smoothing = v;
         } else if (strcmp(key, "pen_tilt_weight") == 0) {
             float v = (float)atof(val);
             if (v >= 0.0f && v <= 1.0f) app->pen_tilt_weight = v;
@@ -134,6 +140,18 @@ void settings_load(AppState *app)
         }
     }
     fclose(f);
+}
+
+void settings_load(AppState *app)
+{
+    char path[512];
+    settings_path(path, sizeof(path));
+    settings_load_file(app, path);   /* shared with production pab — don't write gpab-only tuning here */
+
+    /* gpab-only overrides (same key=value format), read second so they win.
+     * Pen pressure tuning lives here so it never changes pab's own bodychart. */
+    snprintf(path, sizeof(path), "%s/.config/gpab/pen.conf", g_get_home_dir());
+    settings_load_file(app, path);
 }
 
 void settings_apply_args(AppState *app, int *argc, char **argv)

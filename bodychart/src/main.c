@@ -117,7 +117,10 @@ int main(int argc, char *argv[])
     state.canvas_w         = 900;
     state.canvas_h         = 700;
 
-    state.pen_gamma           = 2.0f;
+    state.pen_gamma           = 1.5f;
+    state.pen_p_min           = 0.06f;
+    state.pen_p_max           = 0.65f;
+    state.pen_smoothing       = 0.35f;
     state.pen_wide_mode       = FALSE;
     state.pen_palm_reject     = TRUE;
     state.pen_btn_action      = BTN_CYCLE_SYMPTOM;
