@@ -124,6 +124,17 @@ static void settings_load_file(AppState *app, const char *path)
         } else if (strcmp(key, "pen_p_max") == 0) {
             float v = (float)atof(val);
             if (v >= 0.0f && v <= 1.0f) app->pen_p_max = v;
+        } else if (strcmp(key, "pen_solid_gamma") == 0) {
+            float v = (float)atof(val);
+            if (v >= 0.3f && v <= 6.0f) app->pen_solid_gamma = v;
+        } else if (strcmp(key, "pen_solid_p_min") == 0) {
+            float v = (float)atof(val);
+            if (v >= 0.0f && v <= 1.0f) app->pen_solid_p_min = v;
+        } else if (strcmp(key, "pen_solid_p_max") == 0) {
+            float v = (float)atof(val);
+            if (v >= 0.0f && v <= 1.0f) app->pen_solid_p_max = v;
+        } else if (strcmp(key, "pen_eraser_button") == 0) {
+            app->pen_eraser_wide = strcmp(val, "wide") == 0;
         } else if (strcmp(key, "pen_smoothing") == 0) {
             float v = (float)atof(val);
             if (v >= 0.0f && v <= 0.9f) app->pen_smoothing = v;

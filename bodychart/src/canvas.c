@@ -1927,9 +1927,13 @@ static double raw_effective_pressure(double pressure, double xt, double yt,
     if (g_pen_p_smooth < 0.0) g_pen_p_smooth = pressure;
     else g_pen_p_smooth += (1.0 - (double)app->pen_smoothing) * (pressure - g_pen_p_smooth);
 
-    double lo = app->pen_p_min, hi = app->pen_p_max;
+    double lo = app->pen_p_min, hi = app->pen_p_max, g = app->pen_gamma;
+    if (app->current_mode == APP_MODE_SUBJECTIVE && app->tool == TOOL_DRAW &&
+        !app->pen_wide_mode && SYMPTOM_DEFS[app->symptom].pattern == FILL_SOLID) {
+        lo = app->pen_solid_p_min; hi = app->pen_solid_p_max; g = app->pen_solid_gamma;
+    }
     if (hi < lo) { double t = lo; lo = hi; hi = t; }
-    double out = lo + (hi - lo) * pow(fmax(g_pen_p_smooth, 0.0), (double)app->pen_gamma);
+    double out = lo + (hi - lo) * pow(fmax(g_pen_p_smooth, 0.0), g);
     if (out < g_pen_out_min) g_pen_out_min = out;
     if (out > g_pen_out_max) g_pen_out_max = out;
     return out;
@@ -2120,6 +2124,33 @@ static gboolean on_stylus_legacy(GtkEventControllerLegacy *ctrl,
     ColData  *cd  = d;
     AppState *app = cd->app;
 
+    /* Eraser end / eraser barrel button: momentary, not sticky. Many pens
+     * (this Wacom HID 53AF included) report holding one barrel button as a
+     * switch to the ERASER tool. This used to set app->tool = TOOL_ERASE on
+     * press and never undo it, leaving the user stuck in Erase. Now the
+     * previous tool (or wide mode, with pen_eraser_button=wide in
+     * ~/.config/gpab/pen.conf) comes back as soon as the pen tool returns. */
+    {
+        static gboolean   override = FALSE;
+        static ActiveTool prev_tool;
+        static gboolean   prev_wide;
+        gboolean busy = app->active_stroke || app->obj_active_zone ||
+                        app->arrow_drawing;
+        if (tooltype == GDK_DEVICE_TOOL_TYPE_ERASER && !override && !busy) {
+            override  = TRUE;
+            prev_tool = app->tool;
+            prev_wide = app->pen_wide_mode;
+            if (app->pen_eraser_wide) app->pen_wide_mode = TRUE;
+            else                      app->tool = TOOL_ERASE;
+            if (app->toolbar_update_cb) app->toolbar_update_cb(app);
+        } else if (tooltype == GDK_DEVICE_TOOL_TYPE_PEN && override && !busy) {
+            override = FALSE;
+            if (app->pen_eraser_wide) app->pen_wide_mode = prev_wide;
+            else                      app->tool = prev_tool;
+            if (app->toolbar_update_cb) app->toolbar_update_cb(app);
+        }
+    }
+
     double x = 0.0, y = 0.0;
     gdk_event_get_position(event, &x, &y);
 
@@ -2143,6 +2174,9 @@ static gboolean on_stylus_legacy(GtkEventControllerLegacy *ctrl,
     /* ── BUTTON_PRESS ─────────────────────────────────────────────────────── */
     if (GDK_IS_EVENT_TYPE(event, GDK_BUTTON_PRESS)) {
         guint btn = gdk_button_event_get_button(event);
+        if (g_getenv("BODYCHART_PEN_DEBUG"))
+            g_printerr("pen press: tool=%s button=%u\n",
+                       tooltype == GDK_DEVICE_TOOL_TYPE_ERASER ? "eraser" : "pen", btn);
 
         if (btn >= 2) {
             /* Barrel button — toggle fine/wide mode */
@@ -2160,9 +2194,6 @@ static gboolean on_stylus_legacy(GtkEventControllerLegacy *ctrl,
         app->last_stylus_us = g_get_monotonic_time();
         pen_pressure_stroke_start();
 
-        /* Physical eraser tip overrides current tool */
-        if (tooltype == GDK_DEVICE_TOOL_TYPE_ERASER)
-            app->tool = TOOL_ERASE;
 
         /* Floating ROM chart drag / resize / hide — beats every panel tool */
         if (gonio_press(cd, x, y)) return TRUE;

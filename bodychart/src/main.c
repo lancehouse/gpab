@@ -121,6 +121,10 @@ int main(int argc, char *argv[])
     state.pen_p_min           = 0.06f;
     state.pen_p_max           = 0.65f;
     state.pen_smoothing       = 0.35f;
+    state.pen_solid_gamma     = 3.0f;
+    state.pen_solid_p_min     = 0.0f;
+    state.pen_solid_p_max     = 0.5f;
+    state.pen_eraser_wide     = FALSE;
     state.pen_wide_mode       = FALSE;
     state.pen_palm_reject     = TRUE;
     state.pen_btn_action      = BTN_CYCLE_SYMPTOM;
