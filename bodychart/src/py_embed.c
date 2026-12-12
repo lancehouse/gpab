@@ -14,7 +14,13 @@
  * this is ever promoted to gpab-stable/main, that copy of this file needs
  * s/\/Projects\/gpab\//\/Projects\/gpab\/gpab-stable\// on both lines (see
  * CLAUDE.md's "Branch and deployment rules"). */
-#define GPAB_SITE_PACKAGES "/home/lance/Projects/gpab/assessment_gtk/.venv/lib/python3.14/site-packages"
+/* Python version comes from the Python.h this was compiled against, so a
+ * distro Python bump (e.g. Fedora 45: 3.14 -> 3.15) only needs a rebuild +
+ * venv recreate, not an edit here. */
+#define GPAB_STR_(x) #x
+#define GPAB_STR(x)  GPAB_STR_(x)
+#define GPAB_PYVER   GPAB_STR(PY_MAJOR_VERSION) "." GPAB_STR(PY_MINOR_VERSION)
+#define GPAB_SITE_PACKAGES "/home/lance/Projects/gpab/assessment_gtk/.venv/lib/python" GPAB_PYVER "/site-packages"
 #define GPAB_APP_ROOT      "/home/lance/Projects/gpab/assessment_gtk"
 
 static AppState *g_app = NULL;
