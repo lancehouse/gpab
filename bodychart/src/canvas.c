@@ -1880,15 +1880,59 @@ static void draw_pencil_strokes_body(AppState *app, cairo_t *cr, int view, doubl
 }
 
 /* ── Pressure helper (raw GdkEvent — no gesture required) ───────────────── */
+/* Pressure pipeline, per pen sample: raw (0–1 from the tablet) → optional
+ * tilt boost → low-pass smoothing within the stroke → curve
+ *   out = pen_p_min + (pen_p_max − pen_p_min) · p^pen_gamma
+ * which is what gets stored on the stroke point and mapped linearly to width
+ * by draw_stroke(). Tunable in ~/.config/gpab/pen.conf (gpab-only). The
+ * min/max band keeps everyday writing pressure from swinging between
+ * hairline and marker; smoothing stops width jitter between samples. */
+static double g_pen_p_smooth = -1.0;     /* <0: no stroke in progress */
+static double g_pen_raw_min, g_pen_raw_max, g_pen_raw_sum;
+static double g_pen_out_min, g_pen_out_max;
+static int    g_pen_raw_n;
+
+static void pen_pressure_stroke_start(void)
+{
+    g_pen_p_smooth = -1.0;
+    g_pen_raw_min = 1.0; g_pen_raw_max = 0.0; g_pen_raw_sum = 0.0;
+    g_pen_out_min = 1.0; g_pen_out_max = 0.0; g_pen_raw_n = 0;
+}
+
+static void pen_pressure_stroke_end(void)
+{
+    static int dbg = -1;
+    if (dbg < 0) dbg = g_getenv("BODYCHART_PEN_DEBUG") != NULL;
+    if (dbg && g_pen_raw_n > 0)
+        g_printerr("pen stroke: %d samples, raw pressure min %.2f avg %.2f max %.2f"
+                   " -> stored %.2f..%.2f\n",
+                   g_pen_raw_n, g_pen_raw_min, g_pen_raw_sum / g_pen_raw_n,
+                   g_pen_raw_max, g_pen_out_min, g_pen_out_max);
+    g_pen_p_smooth = -1.0;
+}
+
 static double raw_effective_pressure(double pressure, double xt, double yt,
                                      const AppState *app)
 {
     pressure = CLAMP(pressure, 0.0, 1.0);
+    g_pen_raw_n++;
+    g_pen_raw_sum += pressure;
+    if (pressure < g_pen_raw_min) g_pen_raw_min = pressure;
+    if (pressure > g_pen_raw_max) g_pen_raw_max = pressure;
+
     if (app->pen_tilt_weight > 0.0f) {
         double tilt = sqrt(xt * xt + yt * yt) * (1.0 / G_SQRT2);
         pressure = CLAMP(pressure + tilt * (double)app->pen_tilt_weight, 0.0, 1.0);
     }
-    return pow(fmax(pressure, 0.01), (double)app->pen_gamma);
+    if (g_pen_p_smooth < 0.0) g_pen_p_smooth = pressure;
+    else g_pen_p_smooth += (1.0 - (double)app->pen_smoothing) * (pressure - g_pen_p_smooth);
+
+    double lo = app->pen_p_min, hi = app->pen_p_max;
+    if (hi < lo) { double t = lo; lo = hi; hi = t; }
+    double out = lo + (hi - lo) * pow(fmax(g_pen_p_smooth, 0.0), (double)app->pen_gamma);
+    if (out < g_pen_out_min) g_pen_out_min = out;
+    if (out > g_pen_out_max) g_pen_out_max = out;
+    return out;
 }
 
 static double event_effective_pressure(GdkEvent *ev, const AppState *app)
@@ -2114,6 +2158,7 @@ static gboolean on_stylus_legacy(GtkEventControllerLegacy *ctrl,
         app->note_swallow   = FALSE;
         app->current_view   = cd->view;
         app->last_stylus_us = g_get_monotonic_time();
+        pen_pressure_stroke_start();
 
         /* Physical eraser tip overrides current tool */
         if (tooltype == GDK_DEVICE_TOOL_TYPE_ERASER)
@@ -2338,6 +2383,7 @@ static gboolean on_stylus_legacy(GtkEventControllerLegacy *ctrl,
         guint btn = gdk_button_event_get_button(event);
         if (btn != 1) return TRUE; /* consume barrel releases silently */
         app->last_stylus_us = g_get_monotonic_time();
+        pen_pressure_stroke_end();
 
         if (app->note_swallow) { app->note_swallow = FALSE; return TRUE; }
         if (gonio_release(app)) return TRUE;

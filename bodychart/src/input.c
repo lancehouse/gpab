@@ -102,8 +102,10 @@ void input_begin(AppState *app, double x, double y, double pressure)
         case TOOL_DRAW: {
             app->active_stroke            = stroke_new(app->symptom, app->current_view);
             app->active_stroke->wide_mode = app->pen_wide_mode;
-            double p_eff = pow(fmax(pressure, 0.01), app->pen_gamma);
-            stroke_add_point(app->active_stroke, (float)x, (float)y, (float)p_eff);
+            /* pressure is already curved once by the caller (canvas.c's
+             * raw_effective_pressure) — applying pen_gamma again here gave
+             * p^4 and a thin→thick jump near full press (fixed 2026-12-12). */
+            stroke_add_point(app->active_stroke, (float)x, (float)y, (float)pressure);
             break;
         }
         case TOOL_ERASE:
@@ -143,8 +145,7 @@ void input_motion(AppState *app, double x, double y, double pressure)
 {
     if (app->tool == TOOL_DRAW && app->active_stroke) {
         if (app->active_stroke->type == SYMPTOM_TICK) return;  /* single stamp per tap */
-        double p_eff = pow(fmax(pressure, 0.01), app->pen_gamma);
-        stroke_add_point(app->active_stroke, (float)x, (float)y, (float)p_eff);
+        stroke_add_point(app->active_stroke, (float)x, (float)y, (float)pressure);
     }
 }
 

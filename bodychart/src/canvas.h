@@ -96,7 +96,10 @@ struct _AppState {
     int              severity[8][10];
 
     /* ── Pen settings ──────────────────────────────────────────────────────── */
-    float       pen_gamma;          /* pressure curve exponent; 0.5–4.0, default 2.0 */
+    float       pen_gamma;          /* pressure curve exponent, applied ONCE; default 1.5 */
+    float       pen_p_min;          /* curved pressure at lightest touch, 0–1; default 0.06 */
+    float       pen_p_max;          /* curved pressure at full press, 0–1; default 0.65 */
+    float       pen_smoothing;      /* pressure low-pass, 0=off … 0.9=heavy; default 0.35 */
     gboolean    pen_wide_mode;      /* FALSE=thin band, TRUE=wide band */
     gboolean    pen_palm_reject;    /* reject touch within 500ms of stylus; default TRUE */
     BtnAction   pen_btn_action;     /* barrel button behaviour */
