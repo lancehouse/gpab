@@ -1,5 +1,6 @@
 #include "py_embed.h"
 #include "canvas.h"   /* full AppState definition (app->window) */
+#include "window.h"   /* window_outputs_done */
 #include <Python.h>
 #include <gtk/gtk.h>
 
@@ -28,6 +29,11 @@
 
 static AppState *g_app = NULL;
 static PyObject *g_gpab_window = NULL;  /* strong ref to the TrialWindow instance */
+/* The main thread's Python state, released after Py_Initialize so gpab's
+ * background threads (60s report timer, on-demand/close-time report runs)
+ * can take the GIL while this thread sits in the C main loop. Every C entry
+ * point below re-takes it with PyGILState_Ensure. */
+static PyThreadState *g_main_tstate = NULL;
 
 /* ── bodychart_bridge — the C extension module exposed TO Python ────────── */
 
@@ -47,9 +53,22 @@ static PyObject *bb_close(PyObject *self, PyObject *Py_UNUSED(args))
     Py_RETURN_NONE;
 }
 
+/* outputs_done(ok) — gpab's TrialWindow._outputs_finished, on the main
+ * thread, once an on-demand generate_outputs_now() run has finished. */
+static PyObject *bb_outputs_done(PyObject *self, PyObject *arg)
+{
+    (void)self;
+    int ok = PyObject_IsTrue(arg);
+    if (ok < 0) return NULL;
+    window_outputs_done(ok ? TRUE : FALSE);
+    Py_RETURN_NONE;
+}
+
 static PyMethodDef bb_methods[] = {
     {"present", bb_present, METH_NOARGS, "Raise bodychart's window."},
     {"close",   bb_close,   METH_NOARGS, "Close bodychart's window."},
+    {"outputs_done", bb_outputs_done, METH_O,
+     "Report an on-demand report run's result to bodychart's save indicator."},
     {NULL, NULL, 0, NULL}
 };
 
@@ -84,6 +103,8 @@ void py_embed_init(AppState *app)
         "sys.path.insert(0, '" GPAB_SITE_PACKAGES "')\n"
         "sys.path.insert(0, '" GPAB_APP_ROOT "')\n"
     );
+
+    g_main_tstate = PyEval_SaveThread();
 }
 
 void py_embed_open_session(const char *session_file)
@@ -154,8 +175,29 @@ void py_embed_close_gpab(void)
     PyGILState_Release(gstate);
 }
 
+gboolean py_embed_generate_outputs(void)
+{
+    if (!g_gpab_window) return FALSE;
+    gboolean started = FALSE;
+    PyGILState_STATE gstate = PyGILState_Ensure();
+    PyObject *res = PyObject_CallMethod(g_gpab_window, "generate_outputs_now", NULL);
+    if (!res) {
+        g_warning("py_embed_generate_outputs: .generate_outputs_now() raised");
+        PyErr_Print();
+    } else {
+        started = PyObject_IsTrue(res) == 1;
+        Py_DECREF(res);
+    }
+    PyGILState_Release(gstate);
+    return started;
+}
+
 void py_embed_shutdown(void)
 {
+    if (g_main_tstate) {
+        PyEval_RestoreThread(g_main_tstate);
+        g_main_tstate = NULL;
+    }
     if (g_gpab_window) {
         Py_DECREF(g_gpab_window);
         g_gpab_window = NULL;

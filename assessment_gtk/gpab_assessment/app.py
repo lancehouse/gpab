@@ -160,6 +160,7 @@ class TrialWindow(Gtk.ApplicationWindow):
         session_file: str,
         bodychart_present=None,
         bodychart_close=None,
+        bodychart_outputs_done=None,
     ) -> None:
         """bodychart_present/bodychart_close (2026-08-25, merged-app spike only):
         when this window is running embedded inside bodychart's own process
@@ -181,6 +182,10 @@ class TrialWindow(Gtk.ApplicationWindow):
         self._bodychart_present = bodychart_present
         self._bodychart_close = bodychart_close
         self._closing = False  # re-entrancy guard — see _on_close_request
+        # bodychart_bridge.outputs_done(ok) — reports the result of an
+        # on-demand generate_outputs_now() back to bodychart's ✓/✗ indicator.
+        self._bodychart_outputs_done = bodychart_outputs_done
+        self._outputs_running = False  # see generate_outputs_now
         self._save_source_id: int | None = None       # debounce for _assessment.json
         self._save_source_id_obj: int | None = None    # debounce for _objective.json (separate file, separate timer — matches TUI's AssessmentView/ObjectiveAssessmentView split)
         self._save_source_id_chart_notes: int | None = None  # debounce for _session.json's chart_note_text (separate file again — see write_chart_note_texts())
@@ -1011,14 +1016,7 @@ class TrialWindow(Gtk.ApplicationWindow):
         """Ctrl+R — flush any pending debounced save first, same reasoning as
         _flush_and_quit: the report must reflect the latest edit, not whatever
         was last on disk before the 2s autosave debounce fired."""
-        if self._save_source_id is not None:
-            GLib.source_remove(self._save_source_id)
-            self._save_source_id = None
-            self._do_save()
-        if self._save_source_id_obj is not None:
-            GLib.source_remove(self._save_source_id_obj)
-            self._save_source_id_obj = None
-            self._do_save_obj()
+        self._flush_pending_saves()
         ReportModal(self, self.session_file).present()
 
     def _open_spellcheck(self) -> None:
@@ -1558,6 +1556,63 @@ class TrialWindow(Gtk.ApplicationWindow):
         except OSError as e:
             logger.warning("_switch_to_bodychart: gapplication launch failed: %s", e)
 
+    def _flush_pending_saves(self) -> None:
+        """Write every pending debounced save now (_assessment.json,
+        _objective.json, _session.json's chart-note text), so anything that
+        reads the session files next — a report, the close path — sees the
+        latest edit rather than whatever was on disk before the 2s debounce.
+        Shared by Ctrl+R, generate_outputs_now and _on_close_request."""
+        if self._save_source_id is not None:
+            GLib.source_remove(self._save_source_id)
+            self._save_source_id = None
+            self._do_save()
+        if self._save_source_id_obj is not None:
+            GLib.source_remove(self._save_source_id_obj)
+            self._save_source_id_obj = None
+            self._do_save_obj()
+        if self._save_source_id_chart_notes is not None:
+            GLib.source_remove(self._save_source_id_chart_notes)
+            self._save_source_id_chart_notes = None
+            self._do_save_chart_notes()
+
+    def generate_outputs_now(self) -> bool:
+        """Run the close path's text outputs mid-session, without closing:
+        flush pending saves, then raw + markdown + clean + docx
+        (generate_all_reports_final) on a background thread. Called from
+        bodychart's topbar save button (py_embed_generate_outputs), which has
+        already re-exported the chart PNGs and placed them into the PDF
+        template by the time this runs.
+
+        Returns False if nothing was started: a run is still in progress
+        (repeat taps shouldn't run pandoc twice over the same files at once)
+        or the window is closing (the close path does its own final run).
+        On completion, reports ok/failed to bodychart_outputs_done on the
+        main thread."""
+        if self._closing or self._outputs_running:
+            return False
+        self._flush_pending_saves()
+        self._outputs_running = True
+        session_file = self.session_file
+
+        def _run() -> None:
+            ok = True
+            try:
+                generate_all_reports_final(session_file)
+            except Exception as e:
+                ok = False
+                logger.error("generate_outputs_now: generate_all_reports_final failed: %s", e)
+            GLib.idle_add(self._outputs_finished, ok)
+
+        threading.Thread(target=_run, daemon=False).start()
+        return True
+
+    def _outputs_finished(self, ok: bool) -> bool:
+        self._outputs_running = False
+        # Once closing, bodychart's indicator widget may already be disposed.
+        if not self._closing and self._bodychart_outputs_done is not None:
+            self._bodychart_outputs_done(ok)
+        return False  # one-shot idle
+
     def _flush_and_quit(self) -> None:
         """Ctrl+Q — just closes the window; _on_close_request does the actual
         flush-then-report work, uniformly for every close path (this, the
@@ -1601,18 +1656,7 @@ class TrialWindow(Gtk.ApplicationWindow):
             return False
         self._closing = True
 
-        if self._save_source_id is not None:
-            GLib.source_remove(self._save_source_id)
-            self._save_source_id = None
-            self._do_save()
-        if self._save_source_id_obj is not None:
-            GLib.source_remove(self._save_source_id_obj)
-            self._save_source_id_obj = None
-            self._do_save_obj()
-        if self._save_source_id_chart_notes is not None:
-            GLib.source_remove(self._save_source_id_chart_notes)
-            self._save_source_id_chart_notes = None
-            self._do_save_chart_notes()
+        self._flush_pending_saves()
 
         self._chart_watcher.stop()
         self._report_timer.stop()
@@ -2077,6 +2121,7 @@ def build_embedded(session_file: str) -> "TrialWindow":
         app, session_file,
         bodychart_present=bodychart_bridge.present,
         bodychart_close=bodychart_bridge.close,
+        bodychart_outputs_done=getattr(bodychart_bridge, "outputs_done", None),
     )
     _finish_window_setup(win)
     return win
