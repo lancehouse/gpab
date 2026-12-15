@@ -1,6 +1,8 @@
 #ifndef PY_EMBED_H
 #define PY_EMBED_H
 
+#include <glib.h>
+
 typedef struct _AppState AppState;
 
 /* merged-app spike (2026-08-25) — embeds gpab's Python assessment app
@@ -23,6 +25,11 @@ void py_embed_init(AppState *app);
 void py_embed_open_session(const char *session_file);
 void py_embed_present_gpab(void);
 void py_embed_close_gpab(void);
+/* Topbar save button: ask gpab to regenerate its text outputs (raw, report,
+ * clean, docx) now. FALSE if nothing was started (not embedded, a run is
+ * already in progress, or gpab is closing); TRUE means window_outputs_done()
+ * will be called once it finishes. */
+gboolean py_embed_generate_outputs(void);
 void py_embed_shutdown(void);
 
 #endif

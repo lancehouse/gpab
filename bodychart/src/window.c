@@ -8,6 +8,7 @@
 #include "report.h"
 #include "integration.h"
 #include "sticky_note.h"
+#include "py_embed.h"
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
@@ -642,10 +643,16 @@ static void update_toolbar_state(AppState *app)
 }
 
 /* ── Auto-save ───────────────────────────────────────────────────────────── */
+/* TRUE while the save button's full output run (gpab's reports) is still
+ * going: the indicator shows "…" until window_outputs_done, and an earlier
+ * ✓'s 3s reset timer must not clear it. */
+static gboolean g_outputs_pending = FALSE;
+static gboolean g_closing = FALSE;  /* see on_main_window_close */
+
 static gboolean reset_save_indicator(gpointer data)
 {
     (void)data;
-    if (g_save_indicator)
+    if (g_save_indicator && !g_outputs_pending)
         gtk_label_set_text(GTK_LABEL(g_save_indicator), "");
     return G_SOURCE_REMOVE;
 }
@@ -661,7 +668,7 @@ void window_autosave(AppState *app)
     if (ok) ok = session_export_obj_focus_png(app);
     if (ok) ok = session_export_combined_focus_png(app);
     persistence_write_session_current(app);
-    if (g_save_indicator) {
+    if (g_save_indicator && !g_outputs_pending) {
         gtk_label_set_text(GTK_LABEL(g_save_indicator), ok ? "✓" : "✗");
         g_timeout_add_seconds(3, reset_save_indicator, NULL);
     }
@@ -989,10 +996,45 @@ static void do_export(const char *ext)
     else if (strcmp(ext, "pdf") == 0) session_export_pdf(g_app_ref, path);
 }
 
+/* Topbar save button: the same outputs the close path produces, without
+ * closing — chart JSON + every PNG (window_autosave), the two PNGs placed
+ * into the PDF template (placepdf), then gpab's text reports: raw, report,
+ * clean and docx (py_embed_generate_outputs, on a background thread). Mirrors
+ * on_main_window_close's order, so gpab reads the freshly saved chart. The
+ * indicator shows "…" until gpab reports back, then ✓ only if every step
+ * succeeded. */
+static gboolean g_outputs_chart_ok = TRUE;
+
 static void on_save_session(GtkButton *b, gpointer d)
 {
     (void)b; (void)d;
-    if (g_app_ref) window_autosave(g_app_ref);
+    AppState *app = g_app_ref;
+    if (!app || !app->session_file[0]) return;
+    if (g_outputs_pending) return;  /* previous run still going */
+
+    window_autosave(app);
+    gboolean ok = session_export_combined_focus_png(app);
+    ok = session_export_combined_pdf(app) && ok;
+    ok = session_export_combined_focus_pdf(app) && ok;
+
+    if (py_embed_generate_outputs()) {
+        g_outputs_pending = TRUE;
+        g_outputs_chart_ok = ok;
+        if (g_save_indicator)
+            gtk_label_set_text(GTK_LABEL(g_save_indicator), "…");
+    } else if (g_save_indicator) {
+        gtk_label_set_text(GTK_LABEL(g_save_indicator), ok ? "✓" : "✗");
+        g_timeout_add_seconds(3, reset_save_indicator, NULL);
+    }
+}
+
+void window_outputs_done(gboolean ok)
+{
+    g_outputs_pending = FALSE;
+    if (g_closing || !g_save_indicator) return;
+    gtk_label_set_text(GTK_LABEL(g_save_indicator),
+                       (ok && g_outputs_chart_ok) ? "✓" : "✗");
+    g_timeout_add_seconds(3, reset_save_indicator, NULL);
 }
 
 /* Public wrapper used by keyboard shortcuts in input.c */
@@ -3065,8 +3107,8 @@ void window_show_launch(AppState *app, GtkApplication *gapp)
  * first call has returned. g_closing makes the second entry a no-op,
  * mirroring app.py::TrialWindow._closing on the Python side of the same
  * coupling. Static rather than an AppState field since there's only ever
- * one bodychart main window in this process. */
-static gboolean g_closing = FALSE;
+ * one bodychart main window in this process. (g_closing itself is declared
+ * up by the save indicator, which also checks it.) */
 
 static gboolean on_main_window_close(GtkWidget *w, gpointer data)
 {
