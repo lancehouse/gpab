@@ -198,6 +198,7 @@ Steps 1–3 follow the sleep dysfunction flowchart of Shepherd, Neilson & Siengs
 | `diff_as_action` | Ankylosing spondylitis screening — action |
 | `diff_aaa_action` | Abdominal aortic aneurysm screening — action |
 | `diff_vc_action` | Vascular claudication screening — action |
+| `cvd_notes` | Cardiovascular risk factors — notes (text, gpab 2026-12-19) |
 
 Toggle buttons (CheckButton / FlagButton) in the Medical section are harvested
 dynamically by the search index. They have IDs beginning with `rf_`, `cvd_`,
@@ -237,6 +238,7 @@ dynamically by the search index. They have IDs beginning with `rf_`, `cvd_`,
 | `fm_depression` | FM: Depression present |
 | `fm_duration` | FM: Symptoms ≥ 3 months |
 | `fm_exclusion` | FM: No alternative explanation |
+| `fm_notes` | FM: Notes (text, gpab 2026-12-19) |
 | `bacpap_chronic` | BACPAP: LBP ≥ 3 months |
 | `bacpap_distribution` | BACPAP: Regional/widespread distribution |
 | `bacpap_nociceptive` | BACPAP: Nociceptive pain mainly responsible |
@@ -332,6 +334,7 @@ that varies at runtime), not a fixed field list, so this section documents the
 |---|---|
 | `workups` | List of workup dicts, one per pain site (see below) |
 | `legacy` | Pre-CAL-CP free-form fields, preserved verbatim if present (old `mechanism`/`primary_subtype`/etc — see "Legacy fields" below). Never written to by the current UI; only ever read back for display. |
+| `dx_notes` | Diagnosis notes — tab-wide free text below the workups (gpab 2026-12-19) |
 
 **Workup dict** (`Workup.to_dict()` in `cal_cp_model.py`):
 
@@ -390,6 +393,11 @@ current code; documented here only because old sessions may still carry them):
 | `bi_nerve_region` | Nerve sensitisation — region |
 | `bi_red_flag_detail` | Red flag barrier — detail |
 | `bi_substance_detail` | Substance use barrier — detail |
+| `bi_physical_notes` | Physical / nociceptive barriers — notes (gpab 2026-12-19) |
+| `bi_neuro_notes` | Neuropathic barriers — notes (gpab 2026-12-19) |
+| `bi_nocip_notes` | Nociplastic / CS barriers — notes (gpab 2026-12-19) |
+| `bi_psych_notes` | Psychological barriers — notes (gpab 2026-12-19) |
+| `bi_social_notes` | Sleep & social / contextual barriers — notes (gpab 2026-12-19) |
 | `custom_1_barrier` | Custom barrier 1 |
 | `custom_1_strategy` | Custom strategy 1 |
 | `custom_2_barrier` | Custom barrier 2 |
@@ -688,6 +696,7 @@ active movement / muscle testing RadioGroups; `st_` prefix for special tests).
 | `ml_ql` | `ml_ql_l`, `ml_ql_r` | QL (side sitting) |
 | `ml_thomas` | `ml_thomas_l`, `ml_thomas_r` | Thomas test (hip flexors) |
 | `ml_ham` | `ml_ham_l`, `ml_ham_r` | Hamstrings (SLR position) |
+| `mu_lx_ml_notes` | `mu_lx_ml_notes` | Lumbar muscle length notes (TextArea, gpab 2026-12-19) |
 
 ### 06 Muscle Testing — Muscle Activation (unilateral RadioGroup)
 
@@ -696,7 +705,9 @@ active movement / muscle testing RadioGroups; `st_` prefix for special tests).
 | `ma_tx_es` | `ma_tx_es` | Thoracic erector spinae |
 | `ma_tva` | `ma_tva` | Transversus abdominis |
 | `ma_lmf` | `ma_lmf` | Lumbar multifidus |
+| `mu_lx_ma_notes` | `mu_lx_ma_notes` | Lumbar muscle activation notes (TextArea, gpab 2026-12-19) |
 | `mu_notes` | `mu_notes` | Muscle testing notes (TextArea) |
+| `mu_lx_hip_str_notes` | `mu_lx_hip_str_notes` | Lumbar tab hip strength (Wagner FPX kg, `sh_hip_*`) notes (TextArea, gpab 2026-12-19) |
 
 ### 06 Muscle Testing — Trunk Strength (numeric GridInput)
 
@@ -784,6 +795,7 @@ Field IDs: `cx_pm_{level_key}_{direction}` — direction is `ul_l`, `c`, or `ul_
 | `ml_ls` | `ml_ls_l`, `ml_ls_r` | Levator scapulae length |
 | `ml_pec` | `ml_pec_l`, `ml_pec_r` | Pectorals length |
 | `ml_scal` | `ml_scal_l`, `ml_scal_r` | Scalenes length |
+| `mu_cx_ml_notes` | `mu_cx_ml_notes` | Cervical muscle length notes (TextArea, gpab 2026-12-19) |
 
 ### 06 Muscle Testing — Muscle Activation (unilateral RadioGroup)
 
@@ -792,6 +804,7 @@ Field IDs: `cx_pm_{level_key}_{direction}` — direction is `ul_l`, `c`, or `ul_
 | `ma_dcf` | `ma_dcf` | Deep cervical flexors (CCFT) |
 | `ma_cx_ext` | `ma_cx_ext` | Cervical extensors (prone head lift) |
 | `ma_sa` | `ma_sa` | Serratus anterior |
+| `mu_cx_ma_notes` | `mu_cx_ma_notes` | Cervical muscle activation notes (TextArea, gpab 2026-12-19) |
 
 ### 06 Muscle Testing — Cervical Endurance and Neck Strength (CervicalMuscleTables)
 
@@ -802,6 +815,7 @@ Field IDs: `cx_pm_{level_key}_{direction}` — direction is `ul_l`, `c`, or `ul_
 | `cx_neck_ext` | `cx_neck_ext_l`, `cx_neck_ext_r` | Neck extension strength (kg) |
 | `cx_neck_lf` | `cx_neck_lf_l`, `cx_neck_lf_r` | Neck lateral flexion strength (kg) |
 | `cx_neck_rot` | `cx_neck_rot_l`, `cx_neck_rot_r` | Neck rotation strength (kg) |
+| `mu_cx_str_notes` | `mu_cx_str_notes` | Neck strength notes (TextArea, gpab 2026-12-19) |
 | `mu_cx_notes` | `mu_cx_notes` | Muscle testing notes (TextArea) |
 
 ### 08 Special Tests (CycleButton widget ID = `st_{stem}_l` / `st_{stem}_r`)
@@ -894,6 +908,7 @@ Field IDs: `sh_acc_{direction}_{side}_{type}` — direction: `inf`, `post`, `ant
 | `sh_acc_ant_l_grade` / `sh_acc_ant_l_resp` | Anterior glide left |
 | `sh_acc_{dir}_r_grade` / `sh_acc_{dir}_r_resp` | Right-side equivalents |
 | `sh_pm_acc_notes` | Accessory notes (TextArea) |
+| `sh_pm_acsc_notes` | AC / SC joint notes (TextArea, gpab 2026-12-19) |
 
 ### 03 Passive Movement — AC / SC Joint (ShoulderPassiveTables)
 
@@ -912,6 +927,7 @@ Field IDs: `sh_acc_{direction}_{side}_{type}` — direction: `inf`, `post`, `ant
 | `ml_pec_cl` | `ml_pec_cl_l`, `ml_pec_cl_r` | Pec major clavicular length |
 | `ml_lat` | `ml_lat_l`, `ml_lat_r` | Latissimus dorsi length |
 | `ml_post_cap` | `ml_post_cap_l`, `ml_post_cap_r` | Posterior capsule length |
+| `mu_sh_ml_notes` | `mu_sh_ml_notes` | Shoulder muscle length notes (TextArea, gpab 2026-12-19) |
 
 ### 06 Muscle Testing — Muscle Activation (bilateral RadioGroup)
 
@@ -931,6 +947,7 @@ Field IDs: `sh_acc_{direction}_{side}_{type}` — direction: `inf`, `post`, `ant
 | `sh_str_ir` | `sh_str_ir_l`, `sh_str_ir_r` | Internal rotation strength |
 | `sh_str_er` | `sh_str_er_l`, `sh_str_er_r` | External rotation strength |
 | `sh_str_scap` | `sh_str_scap_l`, `sh_str_scap_r` | Scaption strength |
+| `mu_sh_str_notes` | `mu_sh_str_notes` | Shoulder strength notes (TextArea, gpab 2026-12-19) |
 
 ### 08 Special Tests (CycleButton widget ID = `st_{stem}_l` / `st_{stem}_r`)
 
@@ -1012,6 +1029,7 @@ for them), so they show nothing rather than stale content if the DB is missing.
 | `hp_acc_dist_l_norm` | `hp_acc_dist_r_norm` | Distraction accessory |
 | `hp_acc_lat_l_norm` | `hp_acc_lat_r_norm` | Lateral accessory |
 | `hp_op_notes` | — | OP notes (TextArea) |
+| `hp_pm_op_notes` | — | Overpressure notes, directly under the OP table (TextArea, gpab 2026-12-19; `hp_op_notes` is the older box below Accessory Glides) |
 
 ### Hip — 06 Muscle (`hip_tables.py`)
 
@@ -1070,6 +1088,7 @@ for them), so they show nothing rather than stale content if the DB is missing.
 | `kn_acc_pmed_l_norm` | `kn_acc_pmed_r_norm` | Patella medial glide |
 | `kn_acc_plat_l_norm` | `kn_acc_plat_r_norm` | Patella lateral glide |
 | `kn_op_notes` | — | OP notes (TextArea) |
+| `kn_pm_op_notes` | — | Overpressure notes, directly under the OP table (TextArea, gpab 2026-12-19; `kn_op_notes` is the older box below Accessory Glides) |
 
 ### Knee — 06 Muscle (`knee_tables.py`)
 
@@ -1134,6 +1153,7 @@ for them), so they show nothing rather than stale content if the DB is missing.
 | `ak_acc_ap_l_norm` | `ak_acc_ap_r_norm` | AP Glide accessory |
 | `ak_acc_st_l_norm` | `ak_acc_st_r_norm` | Subtalar accessory |
 | `ak_op_notes` | — | OP notes (TextArea) |
+| `ak_pm_op_notes` | — | Overpressure notes, directly under the OP table (TextArea, gpab 2026-12-19; `ak_op_notes` is the older box below Accessory Glides) |
 
 ### Ankle — 06 Muscle (`ankle_tables.py`)
 

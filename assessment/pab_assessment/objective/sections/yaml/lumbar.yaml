@@ -32,6 +32,7 @@ muscle_testing:
         - {id: ml_ql,     label: "QL (side sit)"}
         - {id: ml_thomas, label: "Thomas test"}
         - {id: ml_ham,    label: "Hamstrings SLR"}
+      notes_id: mu_lx_ml_notes
     - label: "Muscle Activation"
       type: unilateral
       options: ["Norm", "Fair", "Poor", "Ovact"]
@@ -39,6 +40,7 @@ muscle_testing:
         - {id: ma_tx_es, label: "Tx erector spinae"}
         - {id: ma_tva,   label: "Transversus abd"}
         - {id: ma_lmf,   label: "Lumbar multifidus"}
+      notes_id: mu_lx_ma_notes
     - label: "Trunk Strength"
       type: numeric
       rows:

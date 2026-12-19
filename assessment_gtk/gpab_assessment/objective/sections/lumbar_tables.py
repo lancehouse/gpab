@@ -155,7 +155,8 @@ class LumbarMuscleTables(Gtk.Box):
 
     def __init__(self) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        self.hip_table = StrengthGridTable("Strength — Hip", _HIP_ROWS, unit="Wagner FPX kg", anchor_id="ml_strength_hip")
+        self.hip_table = StrengthGridTable("Strength — Hip", _HIP_ROWS, unit="Wagner FPX kg", anchor_id="ml_strength_hip",
+                                          notes_id="mu_lx_hip_str_notes")
         self.append(self.hip_table)
 
     def connect_changed(self, callback) -> None:

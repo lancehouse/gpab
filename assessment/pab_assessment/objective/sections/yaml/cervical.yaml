@@ -29,6 +29,7 @@ muscle_testing:
         - {id: ml_ls,   label: "Levator scapulae"}
         - {id: ml_pec,  label: "Pectorals"}
         - {id: ml_scal, label: "Scalenes"}
+      notes_id: mu_cx_ml_notes
     - label: "Muscle Activation"
       type: unilateral
       options: ["Norm", "Fair", "Poor", "Ovact"]
@@ -36,6 +37,7 @@ muscle_testing:
         - {id: ma_dcf,    label: "Deep cerv flexors"}
         - {id: ma_cx_ext, label: "Cervical extensors"}
         - {id: ma_sa,     label: "Serratus anterior"}
+      notes_id: mu_cx_ma_notes
     - label: "Cervical Endurance"
       type: numeric
       rows:

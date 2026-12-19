@@ -592,6 +592,17 @@ class RegionContainer(Gtk.Box):
                     tw.connect_changed(self._field_changed)
                     self._trunk_widgets.append(tw)
                     self.append(tw)
+                # Per-group comment box (2026-12-19): appended after the
+                # group widget (outside its drag-select grid) and held in
+                # self._notes, so collect()/load() treat it exactly like
+                # the section-level notes box below.
+                group_notes_id = group.get("notes_id")
+                if group_notes_id:
+                    self.append(Gtk.Label(label="Notes:", halign=Gtk.Align.START))
+                    gta = AutoTextView(group_notes_id, min_lines=2)
+                    gta.textview.get_buffer().connect("changed", self._field_changed)
+                    self._notes[group_notes_id] = gta
+                    self.append(gta)
             notes_id = section_def.get("notes_id")
             if notes_id:
                 self.append(Gtk.Label(label="Notes:", halign=Gtk.Align.START))

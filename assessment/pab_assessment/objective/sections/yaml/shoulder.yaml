@@ -39,6 +39,7 @@ muscle_testing:
         - {id: ml_pec_cl,    label: "Pec maj clav"}
         - {id: ml_lat,       label: "Latissimus"}
         - {id: ml_post_cap,  label: "Post capsule"}
+      notes_id: mu_sh_ml_notes
     - label: "Muscle Activation"
       type: bilateral
       options: ["Norm", "↓Mild", "↓Mod", "Absent"]

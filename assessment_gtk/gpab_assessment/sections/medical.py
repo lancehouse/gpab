@@ -164,6 +164,7 @@ class MedicalSection(Gtk.Box, SectionBase):
             self._flag("Post-partum", "cvd_postpartum"),
         ))
         self.append(self._flag("Familial history of presenting condition", "cvd_familial_history"))
+        self.append(_field_row("Notes:", self._text("cvd_notes")))
 
     # ------------------------------------------------------------------
     # Red Flags
