@@ -53,7 +53,7 @@ _HP_STR_ROWS: list[tuple[str, str]] = [
 class HipPassiveTables(Gtk.Box):
     def __init__(self) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        self.op = BilateralNormTable("Overpressure", _HP_OP_ROWS, notes_id=None,
+        self.op = BilateralNormTable("Overpressure", _HP_OP_ROWS, notes_id="hp_pm_op_notes",
                                       txt_placeholder="findings / //")
         self.append(self.op)
         self.acc = BilateralNormTable("Accessory Glides", _HP_ACC_ROWS, notes_id=None,

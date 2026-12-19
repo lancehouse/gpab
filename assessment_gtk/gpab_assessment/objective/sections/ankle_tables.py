@@ -37,7 +37,7 @@ _AK_STR_ROWS: list[tuple[str, str]] = [
 class AnklePassiveTables(Gtk.Box):
     def __init__(self) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        self.op = BilateralNormTable("Overpressure", _AK_OP_ROWS, notes_id=None,
+        self.op = BilateralNormTable("Overpressure", _AK_OP_ROWS, notes_id="ak_pm_op_notes",
                                       txt_placeholder="findings / //")
         self.append(self.op)
         self.acc = BilateralNormTable("Accessory Glides", _AK_ACC_ROWS, notes_id=None,

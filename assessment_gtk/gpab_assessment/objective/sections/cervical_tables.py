@@ -44,4 +44,4 @@ class CervicalPassiveTables(OPPAIVMTable):
 
 class CervicalMuscleTables(StrengthGridTable):
     def __init__(self) -> None:
-        super().__init__("Strength — Neck", _CX_NECK_ROWS, unit="kg")
+        super().__init__("Strength — Neck", _CX_NECK_ROWS, unit="kg", notes_id="mu_cx_str_notes")

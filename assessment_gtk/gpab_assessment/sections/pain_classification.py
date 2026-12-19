@@ -440,6 +440,7 @@ class PainClassificationSection(Gtk.Box, SectionBase):
         )
         self.fm_alert_label = _alert_label()
         g.add_full(self.fm_alert_label)
+        g.add_text("Notes:", self._text("fm_notes"))
 
     # ------------------------------------------------------------------
     # BACPAP — unchanged, and now the canonical widget tree for every

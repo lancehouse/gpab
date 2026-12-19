@@ -619,6 +619,34 @@ def _md_cell(v) -> str:
     return re.sub(r"(?<!\\)\|", r"\\|", s)
 
 
+def _raw_note(sl: list, label: str, v: str, clean: bool) -> None:
+    """Raw/clean .txt: one labelled free-text note, multi-line notes
+    indented under the label; "(empty)" in the full export only."""
+    v = (v or "").strip()
+    if not v:
+        if not clean:
+            sl.append(f"  {label}: (empty)")
+        return
+    if "\n" in v:
+        sl.append(f"  {label}:")
+        sl.extend(f"    {r}" if r.strip() else "" for r in v.split("\n"))
+    else:
+        sl.append(f"  {label}: {v}")
+
+
+def _md_note_lines(label: str, text: str) -> list:
+    """A labelled free-text note as Markdown lines: one line when short,
+    else the label then each row with a hard break, so a multi-line note
+    keeps its line breaks (CommonMark would otherwise join them)."""
+    text = _md_text(text.strip())
+    # Leading "" so a note emitted straight after a table is never read
+    # as one more table row.
+    if "\n" not in text:
+        return ["", f"**{label}:** {text}  "]
+    rows = text.split("\n")
+    return ["", f"**{label}:**  "] + [r + "  " if r.strip() else r for r in rows] + [""]
+
+
 def _md_table(headers: list, rows: list) -> list:
     """Return Markdown table as a list of strings. Returns [] when all value cols are blank."""
     if not rows:
@@ -797,7 +825,9 @@ def _clean_note_owner(fid: str) -> str | None:
 # "**Notes:**" in the clean report once that list has printed above them
 # (the subsection heading already says what they're about); with nothing
 # above them they keep their full label.
-_CLEAN_GROUP_NOTES = {"belief_notes", "add_other"}
+_CLEAN_GROUP_NOTES = {"belief_notes", "add_other", "cvd_notes", "fm_notes", "dx_notes",
+                      "bi_physical_notes", "bi_neuro_notes", "bi_nocip_notes",
+                      "bi_psych_notes", "bi_social_notes"}
 
 
 def _trip_val(d: dict, prefix: str, col: str) -> str:
@@ -1125,7 +1155,8 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
                               ("cx_pm_paivm_notes","*Cervical PAIVM notes*")]:
                 _maybe_note(sl, lbl, pas.get(key, "").strip())
         if any(k.startswith("sh_op_") or k.startswith("sh_acc_") or
-               k.startswith("sh_ac_pm") or k.startswith("sh_sc_pm") for k in pas):
+               k.startswith("sh_ac_pm") or k.startswith("sh_sc_pm") or
+               k.startswith("sh_pm_") for k in pas):
             sh_op_def = [("Flexion","sh_op_flex"),("Extension","sh_op_ext"),
                          ("Abduction","sh_op_abd"),("Int Rot","sh_op_ir"),
                          ("Ext Rot","sh_op_er"),("Horiz Add","sh_op_hadd"),
@@ -1149,9 +1180,11 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
                                           ("SC Stress","sh_sc_pm_stress"))]
             _maybe_table(sl, "AC / SC Joint", ["Test","Left","Right"], acsc_rows)
             for key, lbl in [("sh_pm_op_notes","*Shoulder OP notes*"),
-                              ("sh_pm_acc_notes","*Accessory notes*")]:
+                              ("sh_pm_acc_notes","*Accessory notes*"),
+                              ("sh_pm_acsc_notes","*AC / SC notes*")]:
                 _maybe_note(sl, lbl, pas.get(key, "").strip())
-        if any(k.startswith("hp_op_") or k.startswith("hp_acc_") for k in pas):
+        if any(k.startswith("hp_op_") or k.startswith("hp_acc_") or
+               k.startswith("hp_pm_") for k in pas):
             hp_op_def = [("Flexion","hp_op_flex"),("Extension","hp_op_ext"),
                          ("Abduction","hp_op_abd"),("Adduction","hp_op_add"),
                          ("Int Rot","hp_op_ir"),("Ext Rot","hp_op_er")]
@@ -1160,6 +1193,7 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
                            _fmt_pas(pas.get(f"{p}_r_norm"), pas.get(f"{p}_r_txt"))]
                           for lbl, p in hp_op_def]
             _maybe_table(sl, "Hip OP", ["Movement","Left","Right"], hp_op_rows)
+            _maybe_note(sl, "*Hip Overpressure notes*", (pas.get("hp_pm_op_notes") or "").strip(), table_note=True)
             hp_acc_def = [("Distraction","hp_acc_dist"),("Lateral","hp_acc_lat")]
             hp_acc_rows = [[lbl,
                             _fmt_pas(pas.get(f"{p}_l_norm"), pas.get(f"{p}_l_txt")),
@@ -1167,13 +1201,15 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
                            for lbl, p in hp_acc_def]
             _maybe_table(sl, "Hip Accessory", ["Direction","Left","Right"], hp_acc_rows)
             _maybe_note(sl, "*Hip OP notes*", pas.get("hp_op_notes", "").strip())
-        if any(k.startswith("kn_op_") or k.startswith("kn_acc_") for k in pas):
+        if any(k.startswith("kn_op_") or k.startswith("kn_acc_") or
+               k.startswith("kn_pm_") for k in pas):
             kn_op_def = [("Flexion","kn_op_flex"),("Extension","kn_op_ext")]
             kn_op_rows = [[lbl,
                            _fmt_pas(pas.get(f"{p}_l_norm"), pas.get(f"{p}_l_txt")),
                            _fmt_pas(pas.get(f"{p}_r_norm"), pas.get(f"{p}_r_txt"))]
                           for lbl, p in kn_op_def]
             _maybe_table(sl, "Knee OP", ["Movement","Left","Right"], kn_op_rows)
+            _maybe_note(sl, "*Knee Overpressure notes*", (pas.get("kn_pm_op_notes") or "").strip(), table_note=True)
             kn_acc_def = [("AP Glide","kn_acc_ap"),("Patella Med","kn_acc_pmed"),
                           ("Patella Lat","kn_acc_plat")]
             kn_acc_rows = [[lbl,
@@ -1182,7 +1218,8 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
                            for lbl, p in kn_acc_def]
             _maybe_table(sl, "Knee Accessory", ["Direction","Left","Right"], kn_acc_rows)
             _maybe_note(sl, "*Knee OP notes*", pas.get("kn_op_notes", "").strip())
-        if any(k.startswith("ak_op_") or k.startswith("ak_acc_") for k in pas):
+        if any(k.startswith("ak_op_") or k.startswith("ak_acc_") or
+               k.startswith("ak_pm_") for k in pas):
             ak_op_def = [("Dorsiflexion","ak_op_df"),("Plantarflexion","ak_op_pf"),
                          ("Inversion","ak_op_inv"),("Eversion","ak_op_ev")]
             ak_op_rows = [[lbl,
@@ -1190,6 +1227,7 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
                            _fmt_pas(pas.get(f"{p}_r_norm"), pas.get(f"{p}_r_txt"))]
                           for lbl, p in ak_op_def]
             _maybe_table(sl, "Ankle OP", ["Movement","Left","Right"], ak_op_rows)
+            _maybe_note(sl, "*Ankle Overpressure notes*", (pas.get("ak_pm_op_notes") or "").strip(), table_note=True)
             ak_acc_def = [("AP Glide","ak_acc_ap"),("Subtalar","ak_acc_st")]
             ak_acc_rows = [[lbl,
                             _fmt_pas(pas.get(f"{p}_l_norm"), pas.get(f"{p}_l_txt")),
@@ -1307,10 +1345,12 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
         ml_rows = [[lbl, mus.get(f"{p}_l") or "—", mus.get(f"{p}_r") or "—"]
                    for lbl, p in ml_def]
         _maybe_table(sl, "Muscle Length", ["Test", "Left", "Right"], ml_rows)
+        _maybe_note(sl, "*Lumbar muscle length notes*", (mus.get("mu_lx_ml_notes") or "").strip(), table_note=True)
         ma_def = [("Tx erector spinae","ma_tx_es"),("Transversus abd","ma_tva"),
                   ("Lumbar multifidus","ma_lmf")]
         ma_rows = [[lbl, mus.get(mid) or "—"] for lbl, mid in ma_def]
         _maybe_table(sl, "Muscle Activation", ["Test", "Finding"], ma_rows)
+        _maybe_note(sl, "*Lumbar muscle activation notes*", (mus.get("mu_lx_ma_notes") or "").strip(), table_note=True)
         for key, lbl, unit in [("st_flex","Trunk flexion","reps/min"),
                                 ("st_ext","Trunk extension","raises/min")]:
             v = (mus.get(key) or "").strip()
@@ -1324,6 +1364,7 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
         hip_rows = [[lbl, mus.get(f"{p}_l") or "—", mus.get(f"{p}_r") or "—"]
                     for lbl, p in hip_def]
         _maybe_table(sl, "Hip Strength (Wagner FPX kg)", ["Movement", "Left kg", "Right kg"], hip_rows)
+        _maybe_note(sl, "*Hip strength (Wagner) notes*", (mus.get("mu_lx_hip_str_notes") or "").strip(), table_note=True)
         sij_items = [("Sacral thrust","sij_sacral"),("Post thigh thrust","sij_ptt"),
                      ("Distraction supine","sij_dist"),("Compression s/l","sij_comp"),
                      ("Gaenslen","sij_gaenslen"),("ASLR compression","sij_aslr")]
@@ -1335,10 +1376,12 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
         cx_ml_rows = [[lbl, mus.get(f"{p}_l") or "—", mus.get(f"{p}_r") or "—"]
                       for lbl, p in cx_ml_def]
         _maybe_table(sl, "Cervical Muscle Length", ["Test", "Left", "Right"], cx_ml_rows)
+        _maybe_note(sl, "*Cervical muscle length notes*", (mus.get("mu_cx_ml_notes") or "").strip(), table_note=True)
         cx_ma_def = [("Deep cerv flexors","ma_dcf"),("Cervical extensors","ma_cx_ext"),
                      ("Serratus anterior","ma_sa")]
         cx_ma_rows = [[lbl, mus.get(mid) or "—"] for lbl, mid in cx_ma_def]
         _maybe_table(sl, "Cervical Muscle Activation", ["Test", "Finding"], cx_ma_rows)
+        _maybe_note(sl, "*Cervical muscle activation notes*", (mus.get("mu_cx_ma_notes") or "").strip(), table_note=True)
         dcf_end = (mus.get("st_dcf_end") or "").strip()
         if dcf_end:
             sl.append(f"**DCF endurance:** {dcf_end} s")
@@ -1350,17 +1393,19 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
             cx_neck_rows = [[lbl, mus.get(f"{p}_l") or "—", mus.get(f"{p}_r") or "—"]
                             for lbl, p in cx_neck_def]
             _maybe_table(sl, "Neck Strength (kg)", ["Movement","Left","Right"], cx_neck_rows)
+        _maybe_note(sl, "*Neck strength notes*", (mus.get("mu_cx_str_notes") or "").strip(), table_note=True)
         _maybe_note(sl, "*Cervical muscle notes:*", mus.get("mu_cx_notes", "").strip())
         _maybe_note(sl, "*Notes:*", mus.get("mu_notes", "").strip())
         if any(k.startswith("sh_str_") or k.startswith("ml_pec_") or
                k.startswith("ml_post_cap") or k.startswith("ma_lt_") or
-               k.startswith("ma_er_fc") for k in mus):
+               k.startswith("ma_er_fc") or k.startswith("mu_sh_") for k in mus):
             sh_ml_def = [("Pec minor","ml_pec_min"),("Pec maj sternal","ml_pec_st"),
                          ("Pec maj clav","ml_pec_cl"),("Latissimus","ml_lat"),
                          ("Post capsule","ml_post_cap")]
             sh_ml_rows = [[lbl, mus.get(f"{p}_l") or "—", mus.get(f"{p}_r") or "—"]
                           for lbl, p in sh_ml_def]
             _maybe_table(sl, "Shoulder Muscle Length", ["Test","Left","Right"], sh_ml_rows)
+            _maybe_note(sl, "*Shoulder muscle length notes*", (mus.get("mu_sh_ml_notes") or "").strip(), table_note=True)
             sh_ma_def = [("Lower trap","ma_lt"),("Serratus ant","ma_sa"),
                          ("ER force couple","ma_er_fc")]
             sh_ma_rows = [[lbl, mus.get(f"{p}_l") or "—", mus.get(f"{p}_r") or "—"]
@@ -1372,6 +1417,7 @@ def _render_objective_md(obj: dict, clean: bool = False) -> list:
             sh_str_rows = [[lbl, mus.get(f"{p}_l") or "—", mus.get(f"{p}_r") or "—"]
                            for lbl, p in sh_str_def]
             _maybe_table(sl, "Shoulder Strength (kg or 0–5)", ["Movement","Left","Right"], sh_str_rows)
+            _maybe_note(sl, "*Shoulder strength notes*", (mus.get("mu_sh_str_notes") or "").strip(), table_note=True)
             _maybe_note(sl, "*Shoulder muscle notes*", mus.get("mu_sh_notes", "").strip())
         if "hip" in _lower_regions or any(k.startswith("hp_str_") for k in mus):
             hp_str_def = [("Flexion","hp_str_flex"),("Extension","hp_str_ext"),
@@ -2038,7 +2084,8 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
                 elif not clean:
                     sl.append(f"  {lbl}: (empty)")
         if any(k.startswith("sh_op_") or k.startswith("sh_acc_") or
-               k.startswith("sh_ac_pm") or k.startswith("sh_sc_pm") for k in pas):
+               k.startswith("sh_ac_pm") or k.startswith("sh_sc_pm") or
+               k.startswith("sh_pm_") for k in pas):
             sh_op_def_r = [("Flexion","sh_op_flex"),("Extension","sh_op_ext"),
                            ("Abduction","sh_op_abd"),("Int Rot","sh_op_ir"),
                            ("Ext Rot","sh_op_er"),("Horiz Add","sh_op_hadd"),
@@ -2062,13 +2109,15 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
                                             ("SC Stress","sh_sc_pm_stress"))]
             _maybe_table(sl, ["AC / SC Joint","Left","Right"], acsc_rows_r)
             for key, lbl in [("sh_pm_op_notes","Shoulder OP notes"),
-                              ("sh_pm_acc_notes","Accessory notes")]:
+                              ("sh_pm_acc_notes","Accessory notes"),
+                              ("sh_pm_acsc_notes","AC / SC notes")]:
                 v = pas.get(key, "").strip()
                 if v:
                     sl.append(f"  {lbl}: {v}")
                 elif not clean:
                     sl.append(f"  {lbl}: (empty)")
-        if any(k.startswith("hp_op_") or k.startswith("hp_acc_") for k in pas):
+        if any(k.startswith("hp_op_") or k.startswith("hp_acc_") or
+               k.startswith("hp_pm_") for k in pas):
             hp_op_def_r = [("Flexion","hp_op_flex"),("Extension","hp_op_ext"),
                            ("Abduction","hp_op_abd"),("Adduction","hp_op_add"),
                            ("Int Rot","hp_op_ir"),("Ext Rot","hp_op_er")]
@@ -2077,6 +2126,7 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
                              _fmt_pas_r(pas.get(f"{p}_r_norm"), pas.get(f"{p}_r_txt"))]
                             for lbl, p in hp_op_def_r]
             _maybe_table(sl, ["Hip OP","Left","Right"], hp_op_rows_r)
+            _raw_note(sl, "Hip Overpressure notes", pas.get("hp_pm_op_notes"), clean)
             hp_acc_def_r = [("Distraction","hp_acc_dist"),("Lateral","hp_acc_lat")]
             hp_acc_rows_r = [[lbl,
                               _fmt_pas_r(pas.get(f"{p}_l_norm"), pas.get(f"{p}_l_txt")),
@@ -2088,13 +2138,15 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
                 sl.append(f"  Hip OP notes: {v}")
             elif not clean:
                 sl.append("  Hip OP notes: (empty)")
-        if any(k.startswith("kn_op_") or k.startswith("kn_acc_") for k in pas):
+        if any(k.startswith("kn_op_") or k.startswith("kn_acc_") or
+               k.startswith("kn_pm_") for k in pas):
             kn_op_def_r = [("Flexion","kn_op_flex"),("Extension","kn_op_ext")]
             kn_op_rows_r = [[lbl,
                              _fmt_pas_r(pas.get(f"{p}_l_norm"), pas.get(f"{p}_l_txt")),
                              _fmt_pas_r(pas.get(f"{p}_r_norm"), pas.get(f"{p}_r_txt"))]
                             for lbl, p in kn_op_def_r]
             _maybe_table(sl, ["Knee OP","Left","Right"], kn_op_rows_r)
+            _raw_note(sl, "Knee Overpressure notes", pas.get("kn_pm_op_notes"), clean)
             kn_acc_def_r = [("AP Glide","kn_acc_ap"),("Patella Med","kn_acc_pmed"),
                             ("Patella Lat","kn_acc_plat")]
             kn_acc_rows_r = [[lbl,
@@ -2107,7 +2159,8 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
                 sl.append(f"  Knee OP notes: {v}")
             elif not clean:
                 sl.append("  Knee OP notes: (empty)")
-        if any(k.startswith("ak_op_") or k.startswith("ak_acc_") for k in pas):
+        if any(k.startswith("ak_op_") or k.startswith("ak_acc_") or
+               k.startswith("ak_pm_") for k in pas):
             ak_op_def_r = [("Dorsiflexion","ak_op_df"),("Plantarflexion","ak_op_pf"),
                            ("Inversion","ak_op_inv"),("Eversion","ak_op_ev")]
             ak_op_rows_r = [[lbl,
@@ -2115,6 +2168,7 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
                              _fmt_pas_r(pas.get(f"{p}_r_norm"), pas.get(f"{p}_r_txt"))]
                             for lbl, p in ak_op_def_r]
             _maybe_table(sl, ["Ankle OP","Left","Right"], ak_op_rows_r)
+            _raw_note(sl, "Ankle Overpressure notes", pas.get("ak_pm_op_notes"), clean)
             ak_acc_def_r = [("AP Glide","ak_acc_ap"),("Subtalar","ak_acc_st")]
             ak_acc_rows_r = [[lbl,
                               _fmt_pas_r(pas.get(f"{p}_l_norm"), pas.get(f"{p}_l_txt")),
@@ -2253,10 +2307,12 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
         ml_rows = [[lbl, mus.get(f"{p}_l") or "-", mus.get(f"{p}_r") or "-"]
                    for lbl, p in ml_def]
         _maybe_table(sl, ["Muscle Length", "Left", "Right"], ml_rows)
+        _raw_note(sl, "Lumbar muscle length notes", mus.get("mu_lx_ml_notes"), clean)
         ma_def = [("Tx erector spinae","ma_tx_es"),("Transversus abd","ma_tva"),
                   ("Lumbar multifidus","ma_lmf")]
         ma_rows = [[lbl, mus.get(mid) or "-"] for lbl, mid in ma_def]
         _maybe_table(sl, ["Activation", "Finding"], ma_rows)
+        _raw_note(sl, "Lumbar muscle activation notes", mus.get("mu_lx_ma_notes"), clean)
         for key, lbl, unit in [("st_flex","Trunk flexion","reps/min"),
                                 ("st_ext","Trunk extension","raises/min")]:
             v = (mus.get(key) or "").strip()
@@ -2270,6 +2326,7 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
         hip_rows = [[lbl, mus.get(f"{p}_l") or "-", mus.get(f"{p}_r") or "-"]
                     for lbl, p in hip_def]
         _maybe_table(sl, ["Hip Strength (kg)", "Left", "Right"], hip_rows)
+        _raw_note(sl, "Hip strength (Wagner) notes", mus.get("mu_lx_hip_str_notes"), clean)
         sij_items = [("Sacral thrust","sij_sacral"),("Post thigh thrust","sij_ptt"),
                      ("Distraction supine","sij_dist"),("Compression s/l","sij_comp"),
                      ("Gaenslen","sij_gaenslen"),("ASLR compression","sij_aslr")]
@@ -2283,10 +2340,12 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
         cx_ml_rows = [[lbl, mus.get(f"{p}_l") or "-", mus.get(f"{p}_r") or "-"]
                       for lbl, p in cx_ml_def]
         _maybe_table(sl, ["Cervical Muscle Length", "Left", "Right"], cx_ml_rows)
+        _raw_note(sl, "Cervical muscle length notes", mus.get("mu_cx_ml_notes"), clean)
         cx_ma_def = [("Deep cerv flexors","ma_dcf"),("Cervical extensors","ma_cx_ext"),
                      ("Serratus anterior","ma_sa")]
         cx_ma_rows = [[lbl, mus.get(mid) or "-"] for lbl, mid in cx_ma_def]
         _maybe_table(sl, ["Cervical Activation", "Finding"], cx_ma_rows)
+        _raw_note(sl, "Cervical muscle activation notes", mus.get("mu_cx_ma_notes"), clean)
         dcf_end = (mus.get("st_dcf_end") or "").strip()
         if dcf_end:
             sl.append(f"  DCF endurance: {dcf_end} s")
@@ -2298,6 +2357,7 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
             cx_neck_rows_r = [[lbl, mus.get(f"{p}_l") or "-", mus.get(f"{p}_r") or "-"]
                               for lbl, p in cx_neck_def_r]
             _maybe_table(sl, ["Neck Strength (kg)","Left","Right"], cx_neck_rows_r)
+        _raw_note(sl, "Neck strength notes", mus.get("mu_cx_str_notes"), clean)
         for key, lbl in [("mu_cx_notes","Cervical muscle notes"),("mu_notes","Notes")]:
             v = mus.get(key, "").strip()
             if v:
@@ -2306,13 +2366,14 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
                 sl.append(f"  {lbl}: (empty)")
         if any(k.startswith("sh_str_") or k.startswith("ml_pec_") or
                k.startswith("ml_post_cap") or k.startswith("ma_lt_") or
-               k.startswith("ma_er_fc") for k in mus):
+               k.startswith("ma_er_fc") or k.startswith("mu_sh_") for k in mus):
             sh_ml_def_r = [("Pec minor","ml_pec_min"),("Pec maj sternal","ml_pec_st"),
                            ("Pec maj clav","ml_pec_cl"),("Latissimus","ml_lat"),
                            ("Post capsule","ml_post_cap")]
             sh_ml_rows_r = [[lbl, mus.get(f"{p}_l") or "-", mus.get(f"{p}_r") or "-"]
                             for lbl, p in sh_ml_def_r]
             _maybe_table(sl, ["Shoulder Muscle Length","Left","Right"], sh_ml_rows_r)
+            _raw_note(sl, "Shoulder muscle length notes", mus.get("mu_sh_ml_notes"), clean)
             sh_ma_def_r = [("Lower trap","ma_lt"),("Serratus ant","ma_sa"),
                            ("ER force couple","ma_er_fc")]
             sh_ma_rows_r = [[lbl, mus.get(f"{p}_l") or "-", mus.get(f"{p}_r") or "-"]
@@ -2324,6 +2385,7 @@ def _render_objective_raw(obj: dict, lines: list, SEP: str, SEP2: str,
             sh_str_rows_r = [[lbl, mus.get(f"{p}_l") or "-", mus.get(f"{p}_r") or "-"]
                              for lbl, p in sh_str_def_r]
             _maybe_table(sl, ["Shoulder Strength (kg/0-5)","Left","Right"], sh_str_rows_r)
+            _raw_note(sl, "Shoulder strength notes", mus.get("mu_sh_str_notes"), clean)
             v = mus.get("mu_sh_notes", "").strip()
             if v:
                 sl.append(f"  Shoulder muscle notes: {v}")
@@ -3216,7 +3278,8 @@ def _emit_pain_class_dev(pc: dict, clean: bool, emit_fn, sub_fn) -> None:
     ]
     scores_ok = any((pc.get(k) or "").strip() for _, k in _FM_SC)
     symp_ok   = _any(_FM_SY)
-    if not clean or scores_ok or symp_ok:
+    fm_notes  = (pc.get("fm_notes") or "").strip()
+    if not clean or scores_ok or symp_ok or fm_notes:
         sub_fn("Fibromyalgia")
         rows = []
         if scores_ok or not clean:
@@ -3253,6 +3316,8 @@ def _emit_pain_class_dev(pc: dict, clean: bool, emit_fn, sub_fn) -> None:
             else:
                 interp = f"FM criteria not met — WPI {wpi} · SS {ss}/12 (need A: WPI >7 & SS >5 or B: WPI 3–6 & SS >9)"
             emit_fn(f"*{interp}*  " if clean else f"*{interp}*")
+        if fm_notes:
+            emit_fn(*_md_note_lines("Notes", fm_notes))
 
     # ── BACPAP ────────────────────────────────────────────────────────────────
     _BP_CH = [("LBP ≥ 3 months","bacpap_chronic"),
@@ -3882,6 +3947,7 @@ def export_session_report(session_file: str, clean: bool = False, dev: bool = Fa
         f("cvd_smoker",                m)
         f("cvd_postpartum",            m)
         f("cvd_familial_history",      m)
+    txt("cvd_notes", m)
 
     if clean:
         _rf_md("Malignancy", [
@@ -4073,6 +4139,7 @@ def export_session_report(session_file: str, clean: bool = False, dev: bool = Fa
             f("fm_depression",pc)
             f("fm_duration",  pc)
             f("fm_exclusion", pc)
+        txt("fm_notes", pc)
 
         sub("BACPAP LBP Phenotyping")
         if clean:
@@ -4295,6 +4362,9 @@ def export_session_report(session_file: str, clean: bool = False, dev: bool = Fa
         f("mixed_dominant",    legacy)
         txt("mixed_reasoning", legacy)
 
+    sub("Diagnosis Notes")
+    txt("dx_notes", dx)
+
     _emit_yaml_subs_md("diagnosis", dx, clean, _emit, sub)
 
     # ════════════════════════════════════════════════════════════════════════
@@ -4459,6 +4529,8 @@ def export_session_report(session_file: str, clean: bool = False, dev: bool = Fa
         f("bi_nerve_region",       br)
         f("b_noci_diet",           br)
 
+    txt("bi_physical_notes", br)
+
     sub("Neuropathic Barriers")
     if clean:
         _barrier_md("Neuropathic barriers", [
@@ -4468,6 +4540,8 @@ def export_session_report(session_file: str, clean: bool = False, dev: bool = Fa
     else:
         f("b_neuro_confirmed",   br)
         f("b_neuro_unconfirmed", br)
+
+    txt("bi_neuro_notes", br)
 
     sub("Nociplastic / Central Sensitisation Barriers")
     if clean:
@@ -4480,6 +4554,8 @@ def export_session_report(session_file: str, clean: bool = False, dev: bool = Fa
         f("b_nocip_moderate", br)
         f("b_nocip_crps",     br)
         f("b_nocip_fnd",      br)
+
+    txt("bi_nocip_notes", br)
 
     sub("Psychological Barriers")
     if clean:
@@ -4506,6 +4582,8 @@ def export_session_report(session_file: str, clean: bool = False, dev: bool = Fa
         f("bx_ptsd_psychiatry",        br)
         f("b_psych_readiness",         br)
 
+    txt("bi_psych_notes", br)
+
     sub("Sleep & Social / Contextual Barriers")
     if clean:
         _barrier_md("Sleep/social barriers", _SOCIAL_B, br)
@@ -4520,6 +4598,8 @@ def export_session_report(session_file: str, clean: bool = False, dev: bool = Fa
         f("bx_soc_residential",    br)
         f("bx_soc_distance",       br)
         f("b_social_rtw",          br)
+
+    txt("bi_social_notes", br)
 
     sub("Medical / Systemic Barriers")
     if clean:
@@ -4851,6 +4931,9 @@ LABELS: dict[str, str] = {
     "cvd_smoker":                       "CVD risk: Smoker",
     "cvd_postpartum":                   "CVD risk: Postpartum",
     "cvd_familial_history":             "CVD risk: Familial history",
+    "cvd_notes":                        "CVD risk: Notes",
+    "fm_notes":                         "FM: Notes",
+    "dx_notes":                         "Diagnosis notes",
     "rf_weight_loss":                   "Red flag: Unexplained weight loss",
     "rf_cancer_history":                "Red flag: Cancer history",
     "rf_age_50_spinal":                 "Red flag: Age >50 with spinal",
@@ -5138,6 +5221,11 @@ LABELS: dict[str, str] = {
     "bi_over_other":                    "  Overactivity other",
     "bi_nerve_region":                  "  Nerve region",
     "bi_red_flag_detail":               "  Red flag detail",
+    "bi_physical_notes":                "Physical / nociceptive barriers: Notes",
+    "bi_neuro_notes":                   "Neuropathic barriers: Notes",
+    "bi_nocip_notes":                   "Nociplastic barriers: Notes",
+    "bi_psych_notes":                   "Psychological barriers: Notes",
+    "bi_social_notes":                  "Sleep / social barriers: Notes",
     "bi_substance_detail":              "  Substance detail",
     "b_neuro_confirmed":                "Barrier: Neuropathic (confirmed)",
     "b_neuro_unconfirmed":              "Barrier: Neuropathic (unconfirmed)",
@@ -5646,6 +5734,7 @@ def export_raw_report(session_data: dict, clean: bool = False) -> str:  # noqa: 
         f("cvd_smoker",               m)
         f("cvd_postpartum",           m)
         f("cvd_familial_history",     m)
+    txt("cvd_notes", m)
 
     if clean:
         _rf_raw("Malignancy", [
@@ -5830,6 +5919,7 @@ def export_raw_report(session_data: dict, clean: bool = False) -> str:  # noqa: 
         f("fm_depression",pc)
         f("fm_duration",  pc)
         f("fm_exclusion", pc)
+    txt("fm_notes", pc)
 
     sub("BACPAP LBP Phenotyping")
     if clean:
@@ -6061,6 +6151,9 @@ def export_raw_report(session_data: dict, clean: bool = False) -> str:  # noqa: 
         f("mixed_dominant",     legacy)
         txt("mixed_reasoning",  legacy)
 
+    sub("Diagnosis Notes")
+    txt("dx_notes", dx)
+
     _emit_yaml_subs_raw("diagnosis", dx, clean, _emit, sub)
 
     # ════════════════════════════════════════════════════════════════════════
@@ -6225,6 +6318,8 @@ def export_raw_report(session_data: dict, clean: bool = False) -> str:  # noqa: 
         f("bi_nerve_region",       br)
         f("b_noci_diet",           br)
 
+    txt("bi_physical_notes", br)
+
     sub("Neuropathic Barriers")
     if clean:
         _barrier_raw("Neuropathic barriers", [
@@ -6234,6 +6329,8 @@ def export_raw_report(session_data: dict, clean: bool = False) -> str:  # noqa: 
     else:
         f("b_neuro_confirmed",   br)
         f("b_neuro_unconfirmed", br)
+
+    txt("bi_neuro_notes", br)
 
     sub("Nociplastic / Central Sensitisation Barriers")
     if clean:
@@ -6246,6 +6343,8 @@ def export_raw_report(session_data: dict, clean: bool = False) -> str:  # noqa: 
         f("b_nocip_moderate", br)
         f("b_nocip_crps",     br)
         f("b_nocip_fnd",      br)
+
+    txt("bi_nocip_notes", br)
 
     sub("Psychological Barriers")
     if clean:
@@ -6272,6 +6371,8 @@ def export_raw_report(session_data: dict, clean: bool = False) -> str:  # noqa: 
         f("bx_ptsd_psychiatry",       br)
         f("b_psych_readiness",        br)
 
+    txt("bi_psych_notes", br)
+
     sub("Sleep & Social / Contextual Barriers")
     if clean:
         _barrier_raw("Sleep/social barriers", _SOCIAL_B, br)
@@ -6286,6 +6387,8 @@ def export_raw_report(session_data: dict, clean: bool = False) -> str:  # noqa: 
         f("bx_soc_residential",      br)
         f("bx_soc_distance",         br)
         f("b_social_rtw",            br)
+
+    txt("bi_social_notes", br)
 
     sub("Medical / Systemic Barriers")
     if clean:

@@ -19,6 +19,7 @@ from ..section_base import SectionBase
 from ..widgets import (
     CheckButton, FlagButton, AutoTextView, TouchEntry, CycleField,
     make_subsection_header as _header,
+    field_row as _field_row,
 )
 
 _DASS_SEVERITY_OPTIONS = [
@@ -192,6 +193,7 @@ class BarriersSection(Gtk.Box, SectionBase):
 
         self.append(self._flag("Moderately increased nerve mechanosensitivity", "b_noci_nerve_mech"))
         self.append(self._entry("bi_nerve_region", placeholder="nerve / region"))
+        self.append(_field_row("Notes:", self._text("bi_physical_notes")))
 
     # ------------------------------------------------------------------
     # Neuropathic
@@ -205,6 +207,7 @@ class BarriersSection(Gtk.Box, SectionBase):
             self._flag("Moderate neuropathic pain — confirmed nerve injury on investigations", "b_neuro_confirmed"),
             self._flag("Moderate neuropathic pain — without confirmed nerve injury", "b_neuro_unconfirmed"),
         ))
+        self.append(_field_row("Notes:", self._text("bi_neuro_notes")))
 
     # ------------------------------------------------------------------
     # Nociplastic
@@ -219,6 +222,7 @@ class BarriersSection(Gtk.Box, SectionBase):
             self._flag("Confirmed CRPS (Budapest criteria)", "b_nocip_crps"),
             self._flag("Functional neurological disorder", "b_nocip_fnd"),
         ))
+        self.append(_field_row("Notes:", self._text("bi_nocip_notes")))
 
     # ------------------------------------------------------------------
     # Psychological
@@ -278,6 +282,7 @@ class BarriersSection(Gtk.Box, SectionBase):
         ))
 
         self.append(self._flag("Unclear readiness for change", "b_psych_readiness"))
+        self.append(_field_row("Notes:", self._text("bi_psych_notes")))
 
     # ------------------------------------------------------------------
     # Sleep & Social
@@ -304,6 +309,7 @@ class BarriersSection(Gtk.Box, SectionBase):
         ))
 
         self.append(self._flag("Moderate return-to-work barriers — physical and psychosocial", "b_social_rtw"))
+        self.append(_field_row("Notes:", self._text("bi_social_notes")))
 
     # ------------------------------------------------------------------
     # Medical

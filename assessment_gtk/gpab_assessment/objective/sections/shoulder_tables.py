@@ -62,7 +62,7 @@ class ShoulderPassiveTables(Gtk.Box):
             txt_placeholder="grade / findings",
         )
         self.append(self.acc)
-        self.acsc = BilateralNormTable("AC / SC Joint", _AC_SC_ROWS, notes_id=None)
+        self.acsc = BilateralNormTable("AC / SC Joint", _AC_SC_ROWS, notes_id="sh_pm_acsc_notes")
         self.append(self.acsc)
 
     def connect_changed(self, callback) -> None:
@@ -84,4 +84,4 @@ class ShoulderPassiveTables(Gtk.Box):
 
 class ShoulderMuscleTables(StrengthGridTable):
     def __init__(self) -> None:
-        super().__init__("Strength — Shoulder", _SH_STR_ROWS, unit="kg or 0-5")
+        super().__init__("Strength — Shoulder", _SH_STR_ROWS, unit="kg or 0-5", notes_id="mu_sh_str_notes")

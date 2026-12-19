@@ -43,7 +43,7 @@ from gi.repository import Gtk, Gdk, GObject  # noqa: E402
 
 from .. import pab_path_bootstrap  # noqa: F401  (sys.path side effect)
 from ..section_base import SectionBase
-from ..widgets import TouchEntry
+from ..widgets import AutoTextView, TouchEntry, make_subsection_header, field_row
 from pab_assessment.cal_cp_model import (  # noqa: E402
     INTRO_FORM, TEMPORAL_PATTERN_OPTIONS, Workup,
     effective_view, is_answerable, render_hint,
@@ -251,6 +251,15 @@ class DiagnosisSection(Gtk.Box, SectionBase):
         self.notebook.set_scrollable(True)
         self.notebook.set_vexpand(True)
         self.append(self.notebook)
+
+        # Tab-wide comment box (2026-12-19): the CAL-CP workups above are
+        # all fixed answers, so this is the one free-text slot on the tab.
+        # Stored as a top-level "dx_notes" key beside "workups".
+        self.append(make_subsection_header("Diagnosis Notes", "dx_notes"))
+        self.dx_notes = AutoTextView("dx_notes", min_lines=2)
+        self.dx_notes.textview.get_buffer().connect(
+            "changed", lambda *_a: self._notify_changed())
+        self.append(field_row("Notes:", self.dx_notes))
 
         self.status_label = Gtk.Label(label="")
         self.status_label.add_css_class("save-status")
@@ -717,7 +726,8 @@ class DiagnosisSection(Gtk.Box, SectionBase):
     # ------------------------------------------------------------------
 
     def collect(self) -> dict:
-        data = {"workups": [w.to_dict() for w in self._workups.values()]}
+        data = {"workups": [w.to_dict() for w in self._workups.values()],
+                "dx_notes": self.dx_notes.text}
         if self._legacy_dx:
             data["legacy"] = self._legacy_dx
         return data
@@ -741,9 +751,11 @@ class DiagnosisSection(Gtk.Box, SectionBase):
                 self._counter = 0
                 self._add_workup_model()
             legacy = dx.get("legacy") or {
-                k: v for k, v in dx.items() if k not in ("workups", "legacy")
+                k: v for k, v in dx.items()
+                if k not in ("workups", "legacy", "dx_notes")
             }
             self._legacy_dx = legacy
+            self.dx_notes.text = dx.get("dx_notes") or ""
             self._sync_notebook()
         finally:
             self._loading = False
